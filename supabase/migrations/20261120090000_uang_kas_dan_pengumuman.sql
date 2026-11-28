@@ -59,6 +59,12 @@ where jumlah < 0;
 update public.kas_transaksi set jenis = 'pemasukan'
 where jenis is null or jenis not in ('iuran', 'pemasukan', 'pengeluaran');
 
+-- Batasan dengan nama yang sama mungkin sudah ada dari skema awal.
+alter table public.kas_transaksi
+  drop constraint if exists chk_kas_jenis,
+  drop constraint if exists chk_kas_jumlah,
+  drop constraint if exists chk_kas_iuran_anggota;
+
 alter table public.kas_transaksi
   add constraint chk_kas_jenis
     check (jenis in ('iuran', 'pemasukan', 'pengeluaran')) not valid,
@@ -207,7 +213,7 @@ $$;
 
 -- 3. Pengumuman kelas ---------------------------------------------------------
 
-create table public.pengumuman (
+create table if not exists public.pengumuman (
   id bigint generated always as identity primary key,
   kelas_id bigint not null default public.kelas_saya_id()
     references public.kelas (id) on delete cascade,
@@ -219,12 +225,19 @@ create table public.pengumuman (
   dibuat_pada timestamptz not null default now()
 );
 
-create index on public.pengumuman (kelas_id, dibuat_pada desc);
-create index on public.pengumuman (dibuat_oleh);
+create index if not exists pengumuman_kelas_id_dibuat_pada_idx
+  on public.pengumuman (kelas_id, dibuat_pada desc);
+create index if not exists pengumuman_dibuat_oleh_idx
+  on public.pengumuman (dibuat_oleh);
 
 revoke all on public.pengumuman from anon;
 revoke truncate, references, trigger on public.pengumuman from authenticated;
 alter table public.pengumuman enable row level security;
+
+drop policy if exists "pengumuman: dibaca anggota kelas" on public.pengumuman;
+drop policy if exists "pengumuman: ditambah pengelola" on public.pengumuman;
+drop policy if exists "pengumuman: diubah pengelola" on public.pengumuman;
+drop policy if exists "pengumuman: dihapus pengelola" on public.pengumuman;
 
 create policy "pengumuman: dibaca anggota kelas"
   on public.pengumuman for select to authenticated

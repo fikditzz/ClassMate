@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/theme.dart';
 import '../models/jadwal.dart';
 import '../models/kas.dart';
+import '../models/pendaftaran.dart';
 import '../models/pengguna.dart';
 import '../models/pengumuman.dart';
 import '../models/pengumpulan.dart';
@@ -16,6 +17,7 @@ import '../widgets/animasi.dart';
 import '../widgets/beranda_tambahan.dart';
 import '../widgets/kartu_jadwal.dart';
 import '../widgets/umum.dart';
+import 'kelola_akun_page.dart';
 import 'tugas_detail_page.dart';
 
 class DashboardPage extends StatefulWidget {
@@ -50,6 +52,7 @@ class _DashboardPageState extends State<DashboardPage> {
   late Future<List<Pengumuman>> _pengumuman;
   Future<RingkasanKas>? _kas;
   Future<RekapKehadiran>? _kehadiran;
+  Future<List<Pendaftaran>>? _pendaftaran;
 
   /// Pengumuman, kas, dan kehadiran tidak realtime; dimuat ulang saat
   /// kembali dari halamannya. Galat ditelan agar beranda tetap tampil.
@@ -60,6 +63,11 @@ class _DashboardPageState extends State<DashboardPage> {
       (Object _) => const <Pengumuman>[],
     );
     _kas = p.menuUtama.contains(MenuItem.kas) ? scope.kas.ringkasan() : null;
+    _pendaftaran = p.bolehKelolaAkun
+        ? scope.akun.daftarPendaftaran().catchError(
+            (Object _) => const <Pendaftaran>[],
+          )
+        : null;
     _kehadiran = p.menuUtama.contains(MenuItem.kehadiran)
         ? scope.absensi.rekapKehadiranSaya()
         : null;
@@ -81,7 +89,7 @@ class _DashboardPageState extends State<DashboardPage> {
         logo: true,
         labelAtas: null,
         judul: 'ClassMate',
-        subjudul: p.isAdmin ? 'Beranda Admin Kelas' : 'Beranda Mahasiswa',
+        subjudul: 'Beranda',
       ),
       body: StreamBuilder<void>(
         stream: _detak,
@@ -116,6 +124,10 @@ class _DashboardPageState extends State<DashboardPage> {
                     children: [
                       for (final (i, w) in <Widget>[
                         _KartuSapaan(),
+                        _PengingatPendaftaran(
+                          daftar: _pendaftaran,
+                          onKembali: _segarkanTambahan,
+                        ),
                         KartuPengumumanTerbaru(
                           daftar: _pengumuman,
                           onKembali: _segarkanTambahan,
@@ -152,47 +164,235 @@ class _DashboardPageState extends State<DashboardPage> {
   }
 }
 
+/// Kepala beranda: sapaan, nama, peran, dan semester yang sedang dibuka.
 class _KartuSapaan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final p = AppScope.of(context).pengguna;
+    final scope = AppScope.of(context);
+    final p = scope.pengguna;
     final t = Theme.of(context).textTheme;
-    return Kartu(
-      child: Row(
+    final sekarang = DateTime.now();
+    final semester = scope.semesterDilihat;
+    const putih = Colors.white;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(24),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF14A0AD), Warna.primer, Color(0xFF0B6670)],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Warna.primer.withValues(alpha: 0.28),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Stack(
         children: [
-          AvatarInisial(p.nama, ukuran: 52),
-          const SizedBox(width: 14),
-          Expanded(
+          // Lingkaran tipis sebagai hiasan.
+          Positioned(
+            right: -40,
+            top: -50,
+            child: _Lingkaran(ukuran: 170, alpha: 0.10),
+          ),
+          Positioned(
+            right: 50,
+            bottom: -70,
+            child: _Lingkaran(ukuran: 130, alpha: 0.07),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Tanggal ikut di baris sapaan, jadi tidak perlu baris status
-                // terpisah di atas kartu.
-                Text(
-                  '${_sapaan(DateTime.now().hour)} • '
-                  '${formatHariTanggal(DateTime.now())}',
-                  style: t.bodySmall,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_sapaan(sekarang.hour)},',
+                        style: t.bodyMedium?.copyWith(
+                          color: putih.withValues(alpha: 0.85),
+                        ),
+                      ),
+                    ),
+                    _Pil(
+                      ikon: Icons.today_outlined,
+                      teks: formatHariTanggal(sekarang),
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 6),
                 Text(
                   p.nama,
-                  style: t.titleLarge,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.headlineSmall?.copyWith(
+                    color: putih,
+                    fontWeight: FontWeight.w800,
+                    height: 1.15,
+                    letterSpacing: -0.3,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  [
+                    '@${p.username}',
+                    if (p.kelasId != null) p.kelasId!,
+                  ].join(' • '),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
+                  style: t.bodySmall?.copyWith(
+                    color: putih.withValues(alpha: 0.8),
+                  ),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '@${p.username}${p.kelasId == null ? '' : ' • ${p.kelasId}'}',
-                  style: t.bodySmall,
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    _Pil(
+                      ikon: p.isAdmin
+                          ? Icons.verified_user_outlined
+                          : Icons.school_outlined,
+                      teks: p.labelPeran,
+                    ),
+                    if (semester != null)
+                      _Pil(
+                        ikon: semester.aktif
+                            ? Icons.layers_outlined
+                            : Icons.inventory_2_outlined,
+                        teks: semester.aktif
+                            ? semester.nama
+                            : 'Arsip ${semester.nama}',
+                      ),
+                    if (scope.modeDemo)
+                      const _Pil(
+                        ikon: Icons.science_outlined,
+                        teks: 'Demo',
+                        sorot: true,
+                      ),
+                  ],
                 ),
               ],
             ),
           ),
-          // Peran sudah tertulis di subjudul header; di sini cukup penanda
-          // mode demo bila aktif.
-          if (AppScope.of(context).modeDemo)
-            const ChipStatus('Demo', jenis: JenisStatus.peringatan),
         ],
       ),
+    );
+  }
+}
+
+class _Pil extends StatelessWidget {
+  const _Pil({required this.ikon, required this.teks, this.sorot = false});
+
+  final IconData ikon;
+  final String teks;
+
+  /// Kuning untuk penanda khusus (mode demo).
+  final bool sorot;
+
+  @override
+  Widget build(BuildContext context) {
+    final depan = sorot ? Warna.peringatanTeks : Colors.white;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: sorot
+            ? Warna.peringatanMuda
+            : Colors.white.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(ikon, size: 14, color: depan),
+          const SizedBox(width: 6),
+          Text(
+            teks,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: depan, fontWeight: FontWeight.w600),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Lingkaran extends StatelessWidget {
+  const _Lingkaran({required this.ukuran, required this.alpha});
+
+  final double ukuran;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: ukuran,
+    height: ukuran,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(
+        color: Colors.white.withValues(alpha: alpha),
+        width: 18,
+      ),
+    ),
+  );
+}
+
+/// Pengingat admin: ada pendaftaran akun yang menunggu persetujuan.
+class _PengingatPendaftaran extends StatelessWidget {
+  const _PengingatPendaftaran({required this.daftar, required this.onKembali});
+
+  final Future<List<Pendaftaran>>? daftar;
+  final VoidCallback onKembali;
+
+  @override
+  Widget build(BuildContext context) {
+    if (daftar == null) return const SizedBox.shrink();
+    return FutureBuilder<List<Pendaftaran>>(
+      future: daftar,
+      builder: (context, snap) {
+        final n = (snap.data ?? const []).where((p) => !p.ditolak).length;
+        if (n == 0) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Kartu(
+            strip: Warna.peringatan,
+            onTap: () async {
+              await bukaKelolaAkun(context);
+              onKembali();
+            },
+            child: Row(
+              children: [
+                const IkonKotak(
+                  Icons.person_add_alt_1_outlined,
+                  jenis: JenisStatus.peringatan,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$n pendaftaran menunggu',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        'Setujui atau tolak di Kelola Akun.',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: Warna.teksSekunder),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

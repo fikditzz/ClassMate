@@ -80,6 +80,7 @@ DokumenRekap dokumenDaftarHadir(
   InfoMk info, {
   KopDokumen kop = const KopDokumen(),
   DateTime? dicetak,
+  String? semester,
 }) {
   final waktu = dicetak ?? DateTime.now();
   const kiri = [26.0, 69.0, 160.0];
@@ -178,7 +179,7 @@ DokumenRekap dokumenDaftarHadir(
 
   return DokumenRekap(
     judul: 'DAFTAR HADIR MAHASISWA DAN DOSEN',
-    subjudul: KopDokumen.semester(waktu),
+    subjudul: semester ?? KopDokumen.semester(waktu),
     namaBerkas: namaBerkasAman(
       'Daftar_Hadir_${info.mataKuliah.nama}_Kelas_${info.kelas}',
     ),
@@ -197,6 +198,7 @@ DokumenRekap dokumenRekapTugas(
   InfoMk info, {
   KopDokumen kop = const KopDokumen(),
   DateTime? dicetak,
+  String? semester,
 }) {
   final waktu = dicetak ?? DateTime.now();
   const kiri = [26.0, 69.0, 160.0];
@@ -264,7 +266,7 @@ DokumenRekap dokumenRekapTugas(
 
   return DokumenRekap(
     judul: 'REKAP PENGUMPULAN TUGAS MAHASISWA',
-    subjudul: KopDokumen.semester(waktu),
+    subjudul: semester ?? KopDokumen.semester(waktu),
     namaBerkas: namaBerkasAman(
       'Rekap_Tugas_${info.mataKuliah.nama}_Kelas_${info.kelas}',
     ),
@@ -286,6 +288,7 @@ DokumenRekap dokumenKas({
   required String namaKelas,
   KopDokumen kop = const KopDokumen(),
   DateTime? dicetak,
+  String? semester,
 }) {
   final waktu = dicetak ?? DateTime.now();
   final urut = [...riwayat]..sort((a, b) => a.tanggal.compareTo(b.tanggal));
@@ -394,7 +397,7 @@ DokumenRekap dokumenKas({
 
   return DokumenRekap(
     judul: 'LAPORAN UANG KAS KELAS',
-    subjudul: KopDokumen.semester(waktu),
+    subjudul: semester ?? KopDokumen.semester(waktu),
     namaBerkas: namaBerkasAman('Laporan_Kas_$namaKelas'),
     kop: kop,
     infoKiri: [

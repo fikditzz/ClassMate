@@ -39,7 +39,9 @@ class _PengumumanPageState extends State<PengumumanPage> {
 
   Future<void> _segarkan() async {
     final baru = _repo.daftar();
-    setState(() => _daftar = baru);
+    setState(() {
+      _daftar = baru;
+    });
     try {
       await baru;
     } catch (_) {

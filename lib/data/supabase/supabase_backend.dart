@@ -10,6 +10,7 @@ import 'supabase_jadwal_repository.dart';
 import 'supabase_kas_repository.dart';
 import 'supabase_pengumuman_repository.dart';
 import 'supabase_rekap_repository.dart';
+import 'supabase_semester_repository.dart';
 import 'supabase_tugas_repository.dart';
 
 /// Backend Supabase: Auth (login Google), Postgres dengan RLS, dan Realtime.
@@ -36,6 +37,7 @@ class SupabaseBackend implements BackendClassMate {
       kas: SupabaseKasRepository(_db, pengguna),
       pengumuman: SupabasePengumumanRepository(_db),
       rekap: SupabaseRekapRepository(_db),
+      semester: SupabaseSemesterRepository(_db),
     );
   }
 }

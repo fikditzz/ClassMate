@@ -7,6 +7,7 @@ class MataKuliah {
     this.kode = '',
     this.sks = 0,
     this.dosen = const [],
+    this.semesterId,
   });
 
   final String id;
@@ -20,6 +21,9 @@ class MataKuliah {
   /// Dosen pengampu di urutan pertama, diikuti dosen mitra.
   final List<String> dosen;
 
+  /// Semester mata kuliah ini; null untuk data lama tanpa semester.
+  final String? semesterId;
+
   String? get dosenPengampu => dosen.isEmpty ? null : dosen.first;
 
   factory MataKuliah.dariFirestore(String id, Map<String, dynamic> d) =>
@@ -30,6 +34,7 @@ class MataKuliah {
         kode: (d['kode'] as String?) ?? '',
         sks: (d['sks'] as num?)?.toInt() ?? 0,
         dosen: [for (final x in (d['dosen'] as List?) ?? const []) '$x'],
+        semesterId: d['semester_id'] as String?,
       );
 
   Map<String, dynamic> keFirestore() => {
@@ -38,5 +43,6 @@ class MataKuliah {
     'kode': kode,
     'sks': sks,
     'dosen': dosen,
+    'semester_id': semesterId,
   };
 }

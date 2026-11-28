@@ -3,6 +3,7 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/errors.dart';
+import '../../models/pendaftaran.dart';
 import '../../models/pengguna.dart';
 import '../../repositories/akun_repository.dart';
 import '../../repositories/auth_repository.dart';
@@ -172,7 +173,7 @@ class SupabaseAuthRepository implements AuthRepository {
     } on PostgrestException catch (e) {
       throw ClassMateException('Gagal memuat data akun: ${e.message}');
     }
-    if (hasil is! Map) throw const AksesDitolakException();
+    if (hasil is! Map) throw AksesDitolakException(await _pesanPendaftaran());
     final d = Map<String, dynamic>.from(hasil);
     final namaKelas = d['nama_kelas'] == null
         ? d['kelas_id']?.toString()
@@ -187,5 +188,80 @@ class SupabaseAuthRepository implements AuthRepository {
         'kelas_id': namaKelas,
       },
     );
+  }
+
+  /// Pesan untuk akun yang login tetapi belum ada di tabel `users`.
+  Future<String> _pesanPendaftaran() async {
+    try {
+      final status = await _db.rpc('status_pendaftaran_saya');
+      return switch (status) {
+        'menunggu' =>
+          'Pendaftaranmu sedang menunggu persetujuan admin kelas. '
+              'Coba masuk lagi setelah disetujui.',
+        'ditolak' =>
+          'Pendaftaranmu ditolak admin kelas. Hubungi ketua kelas bila '
+              'ini keliru.',
+        _ => const AksesDitolakException().pesan,
+      };
+    } catch (_) {
+      return const AksesDitolakException().pesan;
+    }
+  }
+
+  @override
+  bool get bisaDaftar => true;
+
+  @override
+  Future<List<PilihanKelas>> pilihanKelas() async {
+    try {
+      final baris = await _db.rpc('daftar_kelas_publik') as List;
+      return [
+        for (final raw in baris)
+          if (raw is Map)
+            PilihanKelas(id: '${raw['id']}', nama: '${raw['nama']}'),
+      ];
+    } on PostgrestException catch (e) {
+      throw ClassMateException(
+        e.code == 'PGRST202'
+            ? 'Fitur daftar butuh pembaruan database. Hubungi admin kelas.'
+            : 'Gagal memuat daftar kelas: ${e.message}',
+      );
+    } catch (e) {
+      throw ClassMateException('Gagal memuat daftar kelas: $e');
+    }
+  }
+
+  @override
+  Future<HasilDaftar> daftar(DataDaftar data) async {
+    final galat = data.periksa(panjangPassword: AkunRepository.panjangPassword);
+    if (galat != null) throw ClassMateException(galat);
+    try {
+      final hasil = await _auth.signUp(
+        email: data.email.trim().toLowerCase(),
+        password: data.password,
+        data: {
+          'daftar': true,
+          'nama': data.nama.trim(),
+          'nim': data.nim.trim(),
+          'kelas_id': data.kelasId,
+        },
+      );
+      if (hasil.session == null) return HasilDaftar.cekEmail;
+      // Tanpa konfirmasi email sesi langsung terbuka; akun belum disetujui,
+      // jadi keluar lagi.
+      await keluar();
+      return HasilDaftar.menungguAdmin;
+    } on AuthException catch (e) {
+      throw ClassMateException(switch (e.code) {
+        'user_already_exists' ||
+        'email_exists' => 'Email sudah terdaftar. Silakan masuk.',
+        'signup_disabled' => 'Pendaftaran sedang ditutup. Hubungi admin kelas.',
+        'weak_password' => 'Password terlalu lemah: ${e.message}',
+        'over_email_send_rate_limit' =>
+          'Terlalu banyak percobaan. Coba lagi beberapa menit lagi.',
+        'email_address_invalid' => 'Email ini tidak bisa dipakai.',
+        _ => 'Gagal mendaftar: ${e.message}',
+      });
+    }
   }
 }

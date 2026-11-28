@@ -95,13 +95,19 @@ npx supabase db advisors --remote --type all
 
 ### Login email dan password (dipakai sekarang)
 
-Akun dibuat admin, bukan didaftarkan sendiri oleh pengguna:
+Akun bisa dibuat dua cara: ditambah admin di menu **Kelola Akun**, atau
+didaftarkan sendiri oleh mahasiswa lalu disetujui admin (lihat "Daftar akun").
 
 1. Di dashboard Supabase buka **Authentication → Sign In / Providers**:
    - provider **Email** tetap aktif;
-   - matikan **Allow new users to sign up**, agar orang tidak bisa membuat akun sendiri.
-2. Buka **Authentication → Users → Add user → Create new user**, isi email dan
-   password, lalu centang **Auto Confirm User**.
+   - nyalakan **Allow new users to sign up** agar tombol **Daftar** di layar
+     login bisa dipakai. Akun yang mendaftar sendiri tetap tidak bisa melihat
+     data apa pun sampai admin menyetujuinya;
+   - **Confirm email** boleh menyala (mahasiswa mengetuk tautan di email dulu)
+     atau dimatikan (langsung menunggu persetujuan admin).
+2. Admin juga bisa membuat akun dari dashboard: **Authentication → Users → Add
+   user → Create new user**, isi email dan password, lalu centang **Auto
+   Confirm User**.
 3. Pastikan email yang sama ada di tabel `users` (lihat "Data awal"). Akun Auth
    tanpa baris di `users` tetap ditolak aplikasi.
 
@@ -222,7 +228,7 @@ Migrasi aman dijalankan pada tabel `kas_transaksi` yang sudah ada: kolom hanya
 ditambah bila belum ada dan nilai jenis lama (masuk/keluar) diseragamkan.
 
 ```bash
-npx supabase db push
+npx supabase db push --remote
 ```
 
 ## Rekap dan ekspor (PDF/Excel)
@@ -246,4 +252,33 @@ Contoh berkas dari data demo:
 
 ```bash
 flutter test tool/contoh_rekap_test.dart --dart-define=REKAP_DIR=build/rekap
+```
+
+## Daftar akun dan semester
+
+**Daftar akun.** Di layar login ada tombol **Daftar**. Mahasiswa mengisi nama,
+NIM, kelas, email, dan password. Akunnya berstatus *menunggu* sampai admin
+kelas menyetujui di **Kelola Akun → Menunggu persetujuan** (beranda admin juga
+menampilkan pengingat). Saat disetujui, NIM menjadi username dan akun masuk ke
+tabel `users` sebagai mahasiswa. Yang ditolak melihat pesan "ditolak" saat
+mencoba masuk.
+
+**Semester.** Admin kelas mengelola semester di **Profil → Semester**:
+
+- membuat semester (Ganjil/Genap, tahun akademik, tanggal mulai dan selesai);
+- memilih satu semester **aktif**: semua anggota melihat mata kuliah, jadwal,
+  absensi, tugas, dan rekap semester itu;
+- membuka semester lain sebagai **arsip** (pita kuning di bawah layar menandai
+  arsip, dengan tombol kembali ke semester aktif).
+
+Mata kuliah baru masuk ke semester yang sedang dibuka, dan nama mata kuliah
+cukup unik per semester. Kop dokumen rekap memakai semester yang dibuka.
+Uang kas dan pengumuman berlaku untuk seluruh kelas, tidak per semester.
+
+Fitur ini butuh migrasi `supabase/migrations/20261128090000_daftar_dan_semester.sql`.
+Semua kelas yang sudah ada otomatis mendapat semester Ganjil 2026/2027 yang
+aktif, dan mata kuliah lamanya dimasukkan ke sana.
+
+```bash
+npx supabase db push --remote
 ```

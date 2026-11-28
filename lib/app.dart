@@ -7,7 +7,7 @@ import 'models/pengguna.dart';
 import 'pages/home_shell.dart';
 import 'pages/login_page.dart';
 import 'widgets/animasi.dart';
-import 'widgets/logo.dart';
+import 'widgets/layar_muat.dart';
 
 class ClassMateApp extends StatelessWidget {
   const ClassMateApp({super.key, required this.backend, this.fontInter = true});
@@ -58,7 +58,10 @@ class _AuthGateState extends State<AuthGate> {
         final Widget layar;
         final pengguna = snap.data;
         if (snap.connectionState == ConnectionState.waiting) {
-          layar = const _LayarMuat(key: ValueKey('muat'));
+          layar = const LayarMuat(
+            key: ValueKey('muat'),
+            pesan: 'Memeriksa sesi login…',
+          );
         } else if (pengguna == null) {
           layar = LoginPage(
             key: const ValueKey('login'),
@@ -79,35 +82,6 @@ class _AuthGateState extends State<AuthGate> {
           child: layar,
         );
       },
-    );
-  }
-}
-
-/// Layar pembuka saat status login sedang diperiksa.
-class _LayarMuat extends StatelessWidget {
-  const _LayarMuat({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const MunculMemantul(child: LogoClassMate(ukuran: 88)),
-            const SizedBox(height: 16),
-            Text(
-              'ClassMate',
-              style: Theme.of(context).textTheme.headlineMedium,
-            ),
-            const SizedBox(height: 24),
-            const SizedBox.square(
-              dimension: 24,
-              child: CircularProgressIndicator(strokeWidth: 2.5),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

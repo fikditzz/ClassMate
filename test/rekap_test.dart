@@ -216,8 +216,9 @@ void main() {
     );
     await tester.pump();
     await tester.tap(find.text('Masuk sebagai Admin'));
-    await tester.pump();
-    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await tester.pump();
+    }
 
     final menu = find.text('Rekap').first;
     await tester.ensureVisible(menu);

@@ -6,7 +6,9 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:classmate/app.dart';
+import 'package:classmate/core/theme.dart';
 import 'package:classmate/data/demo/demo_backend.dart';
+import 'package:classmate/widgets/layar_muat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -167,5 +169,44 @@ void main() {
     await _foto(t, '23_rekap_tugas');
     await _ketuk(t, find.text('Kas').last);
     await _foto(t, '24_rekap_kas');
+  });
+
+  testWidgets('07 layar muat', (t) async {
+    t.view.physicalSize = const Size(390 * 2, 844 * 2);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      RepaintBoundary(
+        key: _kunci,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: TemaClassMate.terang(fontInter: false),
+          home: const LayarMuat(),
+        ),
+      ),
+    );
+    await t.pump(const Duration(milliseconds: 800));
+    await _foto(t, '25_layar_muat');
+  });
+
+  testWidgets('08 daftar', (t) async {
+    await _buka(t, tinggi: 1300);
+    await _ketuk(t, find.text('Daftar'));
+    await _foto(t, '26_daftar');
+  });
+
+  testWidgets('09 beranda, pendaftaran, semester', (t) async {
+    await _buka(t, tinggi: 1000);
+    await _ketuk(t, find.text('Masuk sebagai Admin'));
+    await _foto(t, '27_beranda_admin');
+    await _ketuk(t, find.text('1 pendaftaran menunggu'));
+    await _foto(t, '28_pendaftaran');
+    Navigator.of(t.element(find.text('Kelola Akun'))).pop();
+    await _tunggu(t);
+    await _ketuk(t, find.text('Profil').last);
+    await _ketuk(t, find.text('Semester'));
+    await _foto(t, '29_semester');
+    await _ketuk(t, find.text('Genap 2025/2026'));
+    await _foto(t, '30_arsip_beranda');
   });
 }

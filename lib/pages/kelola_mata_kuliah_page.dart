@@ -58,9 +58,23 @@ class _KelolaMataKuliahPageState extends State<KelolaMataKuliahPage> {
             0,
             (n, m) => n + m.sks,
           );
+          final semester = AppScope.of(context).semesterDilihat;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
             children: [
+              if (semester != null) ...[
+                KotakInfo(
+                  ikon: Icons.layers_outlined,
+                  jenis: semester.aktif
+                      ? JenisStatus.info
+                      : JenisStatus.peringatan,
+                  teks: semester.aktif
+                      ? 'Mata kuliah semester ${semester.nama} (aktif).'
+                      : 'Kamu membuka arsip ${semester.nama}. Mata kuliah '
+                            'baru akan masuk ke semester ini.',
+                ),
+                const SizedBox(height: 12),
+              ],
               if (daftar == null)
                 const KartuKerangka()
               else if (daftar.isEmpty)
@@ -196,6 +210,7 @@ class _FormMataKuliahState extends State<_FormMataKuliah> {
           .map((d) => d.trim())
           .where((d) => d.isNotEmpty)
           .toList(),
+      semesterId: widget.awal?.semesterId ?? widget.scope.semesterDilihat?.id,
     );
     await _jalankan(
       () => widget.scope.jadwal.simpanMataKuliah(mk),

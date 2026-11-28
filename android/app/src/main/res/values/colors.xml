@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Sama dengan Warna.latar di lib/core/theme.dart. -->
+    <color name="splash_latar">#F2FBFF</color>
+</resources>

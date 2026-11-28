@@ -76,7 +76,9 @@ class _KasPageState extends State<KasPage> {
 
   Future<void> _segarkan() async {
     final baru = _muat();
-    setState(() => _data = baru);
+    setState(() {
+      _data = baru;
+    });
     await baru.catchError(
       (_) => const _DataKas(
         ringkasan: RingkasanKas(saldo: 0, masukBulanIni: 0, keluarBulanIni: 0),

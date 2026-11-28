@@ -46,7 +46,9 @@ class _RekapKehadiranPageState extends State<RekapKehadiranPage> {
 
   Future<void> _segarkan() async {
     final baru = AppScope.baca(context).absensi.rekapKehadiranSaya();
-    setState(() => _rekap = baru);
+    setState(() {
+      _rekap = baru;
+    });
     try {
       await baru;
     } catch (_) {

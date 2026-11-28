@@ -7,6 +7,7 @@ import '../widgets/umum.dart';
 import 'ganti_password.dart';
 import 'kelola_akun_page.dart';
 import 'kelola_mata_kuliah_page.dart';
+import 'kelola_semester_page.dart';
 
 class ProfilPage extends StatelessWidget {
   const ProfilPage({super.key});
@@ -114,6 +115,17 @@ class ProfilPage extends StatelessWidget {
                       ),
                       const Divider(indent: 72),
                     ],
+                    _Baris(
+                      ikon: Icons.layers_outlined,
+                      judul: 'Semester',
+                      isi: switch (AppScope.of(context).semesterDilihat) {
+                        final s? when s.aktif => '${s.nama} • aktif',
+                        final s? => '${s.nama} • arsip',
+                        null => 'Atur semester kuliah',
+                      },
+                      onTap: () => bukaKelolaSemester(context),
+                    ),
+                    const Divider(indent: 72),
                     _Baris(
                       ikon: Icons.menu_book_outlined,
                       judul: 'Kelola mata kuliah',

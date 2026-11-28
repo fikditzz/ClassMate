@@ -19,8 +19,10 @@ Future<void> _ketuk(WidgetTester tester, Finder f) async {
   await tester.ensureVisible(f);
   await tester.pump();
   await tester.tap(f);
-  await tester.pump();
-  await tester.pump();
+  // Beberapa frame: login, layar muat, lalu data kelas.
+  for (var i = 0; i < 4; i++) {
+    await tester.pump();
+  }
 }
 
 void main() {
@@ -58,7 +60,7 @@ void main() {
     await _ketuk(tester, find.text('Masuk sebagai Admin'));
 
     expect(find.text('Lihat Token Sesi'), findsOneWidget);
-    expect(find.text('Beranda Admin Kelas'), findsOneWidget);
+    expect(find.text('Admin Kelas'), findsWidgets);
 
     await _ketuk(tester, find.text('Absensi').last);
     await tester.pump();

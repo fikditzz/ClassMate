@@ -34,5 +34,6 @@ class FirebaseBackend implements BackendClassMate {
     kas: const KasTidakDidukung(),
     pengumuman: const PengumumanTidakDidukung(),
     rekap: const RekapTidakDidukung(),
+    semester: const SemesterTidakDidukung(),
   );
 }

@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../data/backend.dart';
 import '../models/mata_kuliah.dart';
 import '../models/pengguna.dart';
+import '../models/semester.dart';
 import '../repositories/absensi_repository.dart';
 import '../repositories/akun_repository.dart';
 import '../repositories/auth_repository.dart';
@@ -10,6 +11,7 @@ import '../repositories/jadwal_repository.dart';
 import '../repositories/kas_repository.dart';
 import '../repositories/pengumuman_repository.dart';
 import '../repositories/rekap_repository.dart';
+import '../repositories/semester_repository.dart';
 import '../repositories/tugas_repository.dart';
 
 /// Menyediakan pengguna yang login, repository, dan daftar mata kuliah
@@ -23,6 +25,9 @@ class AppScope extends InheritedWidget {
     required this.mataKuliah,
     required this.modeDemo,
     required this.bukaTab,
+    this.daftarSemester = const [],
+    this.semesterDilihat,
+    this.lihatSemester,
     required super.child,
   });
 
@@ -35,6 +40,19 @@ class AppScope extends InheritedWidget {
   /// Pindah tab bottom navigation (0 Beranda ... 4 Profil).
   final ValueChanged<int> bukaTab;
 
+  /// Semua semester kelas, terbaru lebih dulu.
+  final List<Semester> daftarSemester;
+
+  /// Semester yang sedang ditampilkan (biasanya yang aktif). Null bila kelas
+  /// belum punya semester: semua mata kuliah tampil.
+  final Semester? semesterDilihat;
+
+  /// Membuka arsip semester lain; null kembali ke semester aktif.
+  final ValueChanged<String?>? lihatSemester;
+
+  /// Sedang membuka semester yang bukan semester aktif.
+  bool get melihatArsip => semesterDilihat != null && !semesterDilihat!.aktif;
+
   AbsensiRepository get absensi => repo.absensi;
   TugasRepository get tugas => repo.tugas;
   JadwalRepository get jadwal => repo.jadwal;
@@ -42,6 +60,7 @@ class AppScope extends InheritedWidget {
   KasRepository get kas => repo.kas;
   PengumumanRepository get pengumuman => repo.pengumuman;
   RekapRepository get rekap => repo.rekap;
+  SemesterRepository get semester => repo.semester;
 
   /// Halaman yang dibuka dengan Navigator.push berada di luar AppScope,
   /// jadi dibungkus ulang dengan data yang sama.
@@ -52,6 +71,9 @@ class AppScope extends InheritedWidget {
     mataKuliah: mataKuliah,
     modeDemo: modeDemo,
     bukaTab: bukaTab,
+    daftarSemester: daftarSemester,
+    semesterDilihat: semesterDilihat,
+    lihatSemester: lihatSemester,
     child: anak,
   );
 
@@ -79,5 +101,9 @@ class AppScope extends InheritedWidget {
 
   @override
   bool updateShouldNotify(AppScope old) =>
-      mataKuliah != old.mataKuliah || pengguna != old.pengguna;
+      mataKuliah != old.mataKuliah ||
+      pengguna != old.pengguna ||
+      daftarSemester != old.daftarSemester ||
+      semesterDilihat?.id != old.semesterDilihat?.id ||
+      repo != old.repo;
 }

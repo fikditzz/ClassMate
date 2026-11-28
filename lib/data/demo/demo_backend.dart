@@ -6,12 +6,14 @@ import '../../models/jadwal.dart';
 import '../../models/kas.dart';
 import '../../models/kehadiran.dart';
 import '../../models/mata_kuliah.dart';
+import '../../models/pendaftaran.dart';
 import '../../models/pengguna.dart';
 import '../../models/pengumpulan.dart';
 import '../../models/pengumuman.dart';
 import '../../models/rekap.dart';
 import '../../models/rekap_kehadiran.dart';
 import '../../models/perubahan_jadwal.dart';
+import '../../models/semester.dart';
 import '../../models/sesi_absensi.dart';
 import '../../models/tugas.dart';
 import '../../repositories/absensi_repository.dart';
@@ -21,6 +23,7 @@ import '../../repositories/jadwal_repository.dart';
 import '../../repositories/kas_repository.dart';
 import '../../repositories/pengumuman_repository.dart';
 import '../../repositories/rekap_repository.dart';
+import '../../repositories/semester_repository.dart';
 import '../../repositories/penyimpanan_berkas.dart';
 import '../../repositories/tugas_repository.dart';
 import '../backend.dart';
@@ -36,7 +39,7 @@ class DemoBackend implements BackendClassMate {
   final _DataDemo _data;
 
   @override
-  late final DemoAuthRepository auth = DemoAuthRepository();
+  late final DemoAuthRepository auth = DemoAuthRepository._(_data);
 
   @override
   bool get modeDemo => true;
@@ -50,6 +53,7 @@ class DemoBackend implements BackendClassMate {
     kas: _DemoKas(_data, pengguna),
     pengumuman: _DemoPengumuman(_data, pengguna),
     rekap: _DemoRekap(_data, pengguna),
+    semester: _DemoSemester(_data, pengguna),
   );
 }
 
@@ -73,7 +77,42 @@ class _Nilai<T> {
 }
 
 class DemoAuthRepository implements AuthRepository {
+  DemoAuthRepository._(this._d);
+
+  final _DataDemo _d;
   final _pengguna = _Nilai<Pengguna?>(null);
+
+  @override
+  bool get bisaDaftar => true;
+
+  @override
+  Future<List<PilihanKelas>> pilihanKelas() async => const [
+    PilihanKelas(id: 'tekom-a-2025', nama: 'TEKOM A 2025'),
+  ];
+
+  /// Pendaftaran demo langsung masuk antrean persetujuan admin.
+  @override
+  Future<HasilDaftar> daftar(DataDaftar data) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final galat = data.periksa(panjangPassword: AkunRepository.panjangPassword);
+    if (galat != null) throw ClassMateException(galat);
+    final email = data.email.trim().toLowerCase();
+    if (_d.akun.v.any((a) => a.email == email) ||
+        _d.pendaftaran.v.any((p) => p.email == email)) {
+      throw const ClassMateException('Email sudah terdaftar. Silakan masuk.');
+    }
+    _d.pendaftaran.v = [
+      ..._d.pendaftaran.v,
+      Pendaftaran(
+        id: _d.idBaru('daftar'),
+        nama: data.nama.trim(),
+        nim: data.nim.trim(),
+        email: email,
+        dibuatPada: DateTime.now(),
+      ),
+    ];
+    return HasilDaftar.menungguAdmin;
+  }
 
   @override
   Stream<Pengguna?> get perubahanPengguna => _pengguna.aliran;
@@ -119,7 +158,52 @@ class DemoAuthRepository implements AuthRepository {
 
 class _DataDemo {
   _DataDemo(DateTime t) {
-    mataKuliah = _Nilai(mataKuliahTekomA2025);
+    // Semester aktif berisi jadwal TEKOM A; semester lalu jadi arsip.
+    semester = _Nilai([
+      Semester(
+        id: 'smt-2026-ganjil',
+        ganjil: true,
+        tahunAwal: 2026,
+        mulai: DateTime(2026, 8, 17),
+        selesai: DateTime(2027, 1, 31),
+        aktif: true,
+      ),
+      Semester(
+        id: 'smt-2025-genap',
+        ganjil: false,
+        tahunAwal: 2025,
+        mulai: DateTime(2026, 2, 16),
+        selesai: DateTime(2026, 7, 10),
+      ),
+    ]);
+    mataKuliah = _Nilai([
+      for (final m in mataKuliahTekomA2025)
+        MataKuliah(
+          id: m.id,
+          nama: m.nama,
+          kelasId: m.kelasId,
+          kode: m.kode,
+          sks: m.sks,
+          dosen: m.dosen,
+          semesterId: 'smt-2026-ganjil',
+        ),
+      const MataKuliah(
+        id: 'kalkulus',
+        nama: 'Kalkulus',
+        kelasId: kelasTekomA2025,
+        kode: '21B01C201',
+        sks: 3,
+        semesterId: 'smt-2025-genap',
+      ),
+      const MataKuliah(
+        id: 'dasprog',
+        nama: 'Dasar Pemrograman',
+        kelasId: kelasTekomA2025,
+        kode: '21B01C202',
+        sks: 3,
+        semesterId: 'smt-2025-genap',
+      ),
+    ]);
     jadwal = _Nilai(jadwalTekomA2025);
 
     // Sesi contoh untuk mata kuliah hari ini; bila hari ini tidak ada kuliah
@@ -248,6 +332,16 @@ class _DataDemo {
     ]);
   }
 
+  late final _Nilai<List<Semester>> semester;
+  final pendaftaran = _Nilai<List<Pendaftaran>>([
+    Pendaftaran(
+      id: 'daftar-contoh',
+      nama: 'Nadia Putri',
+      nim: '2502041021',
+      email: 'nadia@kelas.demo',
+      dibuatPada: DateTime.now().subtract(const Duration(hours: 3)),
+    ),
+  ]);
   late AturanIuran? aturanIuran;
   late final _Nilai<List<TransaksiKas>> kas;
   late final _Nilai<List<Pengumuman>> pengumuman;
@@ -557,8 +651,14 @@ class _DemoJadwal implements JadwalRepository {
   @override
   Future<void> simpanMataKuliah(MataKuliah mataKuliah) async {
     final nama = mataKuliah.nama.trim().toLowerCase();
+    final semesterId =
+        mataKuliah.semesterId ??
+        _d.semester.v.where((s) => s.aktif).firstOrNull?.id;
     if (_d.mataKuliah.v.any(
-      (m) => m.id != mataKuliah.id && m.nama.toLowerCase() == nama,
+      (m) =>
+          m.id != mataKuliah.id &&
+          m.semesterId == semesterId &&
+          m.nama.toLowerCase() == nama,
     )) {
       throw const ClassMateException('Mata kuliah dengan nama ini sudah ada.');
     }
@@ -572,6 +672,7 @@ class _DemoJadwal implements JadwalRepository {
         for (final x in mataKuliah.dosen)
           if (x.trim().isNotEmpty) x.trim(),
       ],
+      semesterId: semesterId,
     );
     _d.mataKuliah.v = mataKuliah.id.isEmpty
         ? [..._d.mataKuliah.v, baru]
@@ -682,6 +783,62 @@ class _DemoAkun implements AkunRepository {
         'Password minimal ${AkunRepository.panjangPassword} karakter.',
       );
     }
+  }
+
+  @override
+  Future<List<Pendaftaran>> daftarPendaftaran() async {
+    _cekAdmin();
+    return [..._d.pendaftaran.v]
+      ..sort((a, b) => a.dibuatPada.compareTo(b.dibuatPada));
+  }
+
+  @override
+  Future<void> setujuiPendaftaran(
+    String id, {
+    String peran = 'mahasiswa',
+  }) async {
+    _cekAdmin();
+    final p = _d.pendaftaran.v.where((x) => x.id == id).firstOrNull;
+    if (p == null) {
+      throw const ClassMateException('Pendaftaran tidak ditemukan.');
+    }
+    final akun = Akun(
+      nama: p.nama,
+      username: p.nim.toLowerCase(),
+      email: p.email,
+      peran: peran,
+    );
+    _cekUnik(akun);
+    _d.akun.v = [
+      ..._d.akun.v,
+      Akun(
+        id: _d.idBaru('akun'),
+        nama: akun.nama,
+        username: akun.username,
+        email: akun.email,
+        peran: peran,
+        punyaLogin: true,
+      ),
+    ];
+    _d.pendaftaran.v = _d.pendaftaran.v.where((x) => x.id != id).toList();
+  }
+
+  @override
+  Future<void> tolakPendaftaran(String id) async {
+    _cekAdmin();
+    _d.pendaftaran.v = [
+      for (final x in _d.pendaftaran.v)
+        x.id == id
+            ? Pendaftaran(
+                id: x.id,
+                nama: x.nama,
+                nim: x.nim,
+                email: x.email,
+                dibuatPada: x.dibuatPada,
+                ditolak: true,
+              )
+            : x,
+    ];
   }
 
   @override
@@ -1036,5 +1193,79 @@ class _DemoRekap implements RekapRepository {
       ],
       terkumpul: terkumpul,
     );
+  }
+}
+
+class _DemoSemester implements SemesterRepository {
+  _DemoSemester(this._d, this._p);
+
+  final _DataDemo _d;
+  final Pengguna _p;
+
+  void _cekAdmin() {
+    if (!_p.bolehKelolaAkun) {
+      throw const ClassMateException(
+        'Hanya admin kelas yang mengelola semester.',
+      );
+    }
+  }
+
+  @override
+  Stream<List<Semester>> daftar() =>
+      _d.semester.aliran.map((l) => [...l]..sort(Semester.terbaruDulu));
+
+  @override
+  Future<void> simpan(Semester semester) async {
+    _cekAdmin();
+    if (_d.semester.v.any(
+      (s) =>
+          s.id != semester.id &&
+          s.ganjil == semester.ganjil &&
+          s.tahunAwal == semester.tahunAwal,
+    )) {
+      throw ClassMateException('Semester ${semester.nama} sudah ada.');
+    }
+    final pertama = _d.semester.v.isEmpty;
+    final baru = semester.salin(
+      id: semester.id.isEmpty ? _d.idBaru('smt') : semester.id,
+      aktif: semester.id.isEmpty
+          ? pertama
+          : _d.semester.v.firstWhere((s) => s.id == semester.id).aktif,
+    );
+    _d.semester.v = semester.id.isEmpty
+        ? [..._d.semester.v, baru]
+        : [for (final s in _d.semester.v) s.id == baru.id ? baru : s];
+  }
+
+  @override
+  Future<void> hapus(String id) async {
+    _cekAdmin();
+    final s = _d.semester.v.where((x) => x.id == id).firstOrNull;
+    if (s == null) return;
+    if (s.aktif) {
+      throw const ClassMateException(
+        'Semester aktif tidak bisa dihapus. Aktifkan semester lain dulu.',
+      );
+    }
+    _d.semester.v = _d.semester.v.where((x) => x.id != id).toList();
+    _d.mataKuliah.v = [
+      for (final m in _d.mataKuliah.v)
+        m.semesterId == id
+            ? MataKuliah(
+                id: m.id,
+                nama: m.nama,
+                kelasId: m.kelasId,
+                kode: m.kode,
+                sks: m.sks,
+                dosen: m.dosen,
+              )
+            : m,
+    ];
+  }
+
+  @override
+  Future<void> aktifkan(String id) async {
+    _cekAdmin();
+    _d.semester.v = [for (final s in _d.semester.v) s.salin(aktif: s.id == id)];
   }
 }

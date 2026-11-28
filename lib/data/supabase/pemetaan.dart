@@ -70,6 +70,7 @@ MataKuliah mataKuliahDari(Map<String, dynamic> r) => MataKuliah(
   kode: (r['kode'] as String?) ?? '',
   sks: (r['sks'] as num?)?.toInt() ?? 0,
   dosen: [for (final x in (r['dosen'] as List?) ?? const []) '$x'],
+  semesterId: r['semester_id']?.toString(),
 );
 
 Map<String, dynamic> mataKuliahKeBaris(MataKuliah m) => {
@@ -80,6 +81,8 @@ Map<String, dynamic> mataKuliahKeBaris(MataKuliah m) => {
     for (final d in m.dosen)
       if (d.trim().isNotEmpty) d.trim(),
   ],
+  if (m.semesterId != null && m.semesterId!.isNotEmpty)
+    'semester_id': keId(m.semesterId!),
 };
 
 /// Tanggal kalender (tanpa jam) sebagai "2026-11-16".

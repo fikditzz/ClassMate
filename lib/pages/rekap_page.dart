@@ -89,6 +89,7 @@ class _RekapPageState extends State<RekapPage> {
           status: status,
           ringkasan: ringkasan,
           namaKelas: namaKelas ?? 'Kelas',
+          semester: scope.semesterDilihat?.labelDokumen,
         ),
         kas: _DataKas(ringkasan, status, riwayat.length),
       );
@@ -105,10 +106,24 @@ class _RekapPageState extends State<RekapPage> {
     );
     if (_jenis == _Jenis.tugas) {
       final r = await scope.rekap.rekapTugas(mk.id);
-      return _Hasil(dokumenRekapTugas(r, info), tugas: r);
+      return _Hasil(
+        dokumenRekapTugas(
+          r,
+          info,
+          semester: scope.semesterDilihat?.labelDokumen,
+        ),
+        tugas: r,
+      );
     }
     final r = await scope.rekap.rekapAbsen(mk.id);
-    return _Hasil(dokumenDaftarHadir(r, info), absen: r);
+    return _Hasil(
+      dokumenDaftarHadir(
+        r,
+        info,
+        semester: scope.semesterDilihat?.labelDokumen,
+      ),
+      absen: r,
+    );
   }
 
   void _ganti({_Jenis? jenis, String? mkId}) {
@@ -121,7 +136,9 @@ class _RekapPageState extends State<RekapPage> {
 
   Future<void> _segarkan() async {
     final baru = _muat();
-    setState(() => _hasil = baru);
+    setState(() {
+      _hasil = baru;
+    });
     try {
       await baru;
     } catch (_) {

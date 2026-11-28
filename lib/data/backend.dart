@@ -6,6 +6,7 @@ import '../repositories/jadwal_repository.dart';
 import '../repositories/kas_repository.dart';
 import '../repositories/pengumuman_repository.dart';
 import '../repositories/rekap_repository.dart';
+import '../repositories/semester_repository.dart';
 import '../repositories/tugas_repository.dart';
 
 /// Repository yang bergantung pada pengguna yang sedang login.
@@ -18,6 +19,7 @@ class RepositoriPengguna {
     required this.kas,
     required this.pengumuman,
     required this.rekap,
+    required this.semester,
   });
 
   final AbsensiRepository absensi;
@@ -32,6 +34,24 @@ class RepositoriPengguna {
 
   /// Hanya dipakai admin kelas dan dosen.
   final RekapRepository rekap;
+  final SemesterRepository semester;
+
+  /// Salinan dengan absensi, tugas, dan jadwal yang sudah disaring.
+  RepositoriPengguna salin({
+    AbsensiRepository? absensi,
+    TugasRepository? tugas,
+    JadwalRepository? jadwal,
+    RekapRepository? rekap,
+  }) => RepositoriPengguna(
+    absensi: absensi ?? this.absensi,
+    tugas: tugas ?? this.tugas,
+    jadwal: jadwal ?? this.jadwal,
+    akun: akun,
+    kas: kas,
+    pengumuman: pengumuman,
+    rekap: rekap ?? this.rekap,
+    semester: semester,
+  );
 }
 
 /// Titik masuk ke layanan data. Halaman tidak tahu apakah di baliknya

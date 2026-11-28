@@ -3,6 +3,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 import '../../core/errors.dart';
+import '../../models/pendaftaran.dart';
 import '../../models/pengguna.dart';
 import '../../repositories/auth_repository.dart';
 import 'tidak_didukung.dart';
@@ -87,4 +88,13 @@ class FirebaseAuthRepository implements AuthRepository {
       );
     }
   }
+
+  @override
+  bool get bisaDaftar => false;
+
+  @override
+  Future<List<PilihanKelas>> pilihanKelas() async => tidakDidukung();
+
+  @override
+  Future<HasilDaftar> daftar(DataDaftar data) async => tidakDidukung();
 }

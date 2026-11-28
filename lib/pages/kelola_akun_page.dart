@@ -5,14 +5,15 @@ import '../core/errors.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../models/akun.dart';
+import '../models/pendaftaran.dart';
 import '../repositories/akun_repository.dart';
 import '../widgets/animasi.dart';
 import '../widgets/kolom_password.dart';
 import '../widgets/umum.dart';
 
-void bukaKelolaAkun(BuildContext context) {
+Future<void> bukaKelolaAkun(BuildContext context) {
   final scope = AppScope.baca(context);
-  Navigator.of(context).push(
+  return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => scope.bungkus(const KelolaAkunPage()),
     ),
@@ -47,7 +48,9 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
 
   Future<void> _muatUlang() async {
     final baru = AppScope.baca(context).akun.daftarAkun();
-    setState(() => _akun = baru);
+    setState(() {
+      _akun = baru;
+    });
     await baru.catchError((_) => <Akun>[]);
   }
 
@@ -130,6 +133,7 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
             return ListView(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
               children: [
+                BagianPendaftaran(onBerubah: _muatUlang),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -543,6 +547,164 @@ class _FormPasswordBaruState extends State<_FormPasswordBaru> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Pendaftaran akun mandiri yang menunggu persetujuan. Kosong bila tidak
+/// ada pendaftaran.
+class BagianPendaftaran extends StatefulWidget {
+  const BagianPendaftaran({super.key, required this.onBerubah});
+
+  /// Dipanggil setelah pendaftaran disetujui (daftar akun bertambah).
+  final Future<void> Function() onBerubah;
+
+  @override
+  State<BagianPendaftaran> createState() => _BagianPendaftaranState();
+}
+
+class _BagianPendaftaranState extends State<BagianPendaftaran> {
+  late Future<List<Pendaftaran>> _daftar;
+  final _diproses = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _daftar = _muat();
+  }
+
+  Future<List<Pendaftaran>> _muat() =>
+      AppScope.baca(context).akun
+          .daftarPendaftaran()
+          .catchError((Object _) => <Pendaftaran>[]);
+
+  Future<void> _aksi(Pendaftaran p, {required bool setuju}) async {
+    final akun = AppScope.baca(context).akun;
+    if (!setuju) {
+      final yakin = await konfirmasi(
+        context,
+        ikon: Icons.person_remove_outlined,
+        judul: 'Tolak pendaftaran?',
+        pesan:
+            '${p.nama} tidak akan bisa masuk. Ia melihat status ditolak saat '
+            'mencoba login.',
+        tombolYa: 'Tolak',
+        bahaya: true,
+      );
+      if (!yakin || !mounted) return;
+    }
+    setState(() => _diproses.add(p.id));
+    try {
+      if (setuju) {
+        await akun.setujuiPendaftaran(p.id);
+      } else {
+        await akun.tolakPendaftaran(p.id);
+      }
+      if (!mounted) return;
+      tampilkanPesan(
+        context,
+        setuju
+            ? '${p.nama} disetujui dan sekarang bisa masuk.'
+            : 'Pendaftaran ${p.nama} ditolak.',
+      );
+      final baru = _muat();
+      setState(() {
+        _daftar = baru;
+      });
+      if (setuju) await widget.onBerubah();
+    } on ClassMateException catch (e) {
+      if (mounted) tampilkanPesan(context, e.pesan, gagal: true);
+    } finally {
+      if (mounted) setState(() => _diproses.remove(p.id));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return FutureBuilder<List<Pendaftaran>>(
+      future: _daftar,
+      builder: (context, snap) {
+        final semua = snap.data ?? const <Pendaftaran>[];
+        final menunggu = semua.where((p) => !p.ditolak).toList();
+        if (menunggu.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              JudulBagian(
+                'Menunggu persetujuan',
+                jumlah: menunggu.length,
+                atas: 4,
+              ),
+              for (final p in menunggu) ...[
+                Muncul(
+                  child: Kartu(
+                    strip: Warna.peringatan,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            AvatarInisial(p.nama, ukuran: 44),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(p.nama, style: t.titleSmall),
+                                  Text(
+                                    'NIM ${p.nim} • ${p.email}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t.bodySmall,
+                                  ),
+                                  Text(
+                                    'Mendaftar ${formatRelatif(p.dibuatPada).toLowerCase()}',
+                                    style: t.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (_diproses.contains(p.id))
+                          const LinearProgressIndicator(minHeight: 3)
+                        else
+                          Row(
+                            children: [
+                              Expanded(
+                                child: OutlinedButton.icon(
+                                  onPressed: () => _aksi(p, setuju: false),
+                                  style: OutlinedButton.styleFrom(
+                                    foregroundColor: Warna.bahaya,
+                                  ),
+                                  icon: const Icon(Icons.close, size: 18),
+                                  label: const Text('Tolak'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: FilledButton.icon(
+                                  onPressed: () => _aksi(p, setuju: true),
+                                  icon: const Icon(Icons.check, size: 18),
+                                  label: const Text('Setujui'),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -8,6 +8,7 @@ import '../data/supabase/supabase_auth_repository.dart';
 import '../widgets/animasi.dart';
 import '../widgets/logo.dart';
 import '../widgets/umum.dart';
+import 'daftar_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key, required this.backend});
@@ -221,8 +222,30 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                     ),
                   ),
+                  if (auth.bisaDaftar) ...[
+                    const SizedBox(height: 16),
+                    Muncul(
+                      urutan: 4,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('Belum punya akun?', style: t.bodyMedium),
+                          TextButton(
+                            onPressed: _memproses
+                                ? null
+                                : () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => DaftarPage(auth: auth),
+                                    ),
+                                  ),
+                            child: const Text('Daftar'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (auth is! DemoAuthRepository) ...[
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 16),
                     Text(
                       auth is SupabaseAuthRepository
                           ? 'Password tidak disimpan di aplikasi. Login diproses oleh Supabase.'
