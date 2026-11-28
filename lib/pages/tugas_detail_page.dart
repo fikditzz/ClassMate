@@ -1,12 +1,16 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../core/app_scope.dart';
+import '../core/errors.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../models/pengumpulan.dart';
 import '../models/tugas.dart';
+import '../repositories/penyimpanan_berkas.dart';
 import '../widgets/animasi.dart';
 import '../widgets/animasi_lanjut.dart';
+import '../widgets/berkas_tugas.dart';
 import '../widgets/umum.dart';
 import 'tugas_page.dart';
 
@@ -206,22 +210,96 @@ class _TugasDetailPageState extends State<TugasDetailPage> {
   }
 }
 
-class _UnggahTugas extends StatelessWidget {
+class _UnggahTugas extends StatefulWidget {
   const _UnggahTugas({required this.tugas, this.pengumpulan});
 
   final Tugas tugas;
   final Pengumpulan? pengumpulan;
 
   @override
+  State<_UnggahTugas> createState() => _UnggahTugasState();
+}
+
+class _UnggahTugasState extends State<_UnggahTugas> {
+  /// Nama berkas yang sedang diunggah; null bila tidak sedang mengunggah.
+  String? _mengunggah;
+
+  Future<void> _pilihDanUnggah() async {
+    final scope = AppScope.baca(context);
+    final lama = widget.pengumpulan;
+    if (lama != null) {
+      final ganti = await konfirmasi(
+        context,
+        ikon: Icons.swap_horiz,
+        judul: 'Ganti berkas?',
+        pesan:
+            '"${lama.namaFile}" akan diganti dengan berkas baru. Waktu '
+            'pengumpulan ikut diperbarui.',
+        tombolYa: 'Pilih Berkas Baru',
+      );
+      if (!ganti || !mounted) return;
+    }
+    final PlatformFile? f;
+    try {
+      f = await FilePicker.pickFile(dialogTitle: 'Pilih berkas tugas');
+    } catch (e) {
+      if (mounted) {
+        tampilkanPesan(context, 'Pemilih berkas gagal dibuka: $e', gagal: true);
+      }
+      return;
+    }
+    if (f == null || !mounted) return;
+    final ukuran = await f.length() ?? 0;
+    final galat = PenyimpananBerkas.periksa(f.name, ukuran);
+    if (galat != null) {
+      if (mounted) tampilkanPesan(context, galat, gagal: true);
+      return;
+    }
+    setState(() => _mengunggah = f!.name);
+    try {
+      final isi = await f.readAsBytes();
+      final hasil = await scope.berkas.unggah(
+        tugas: widget.tugas,
+        namaFile: f.name,
+        isi: isi,
+      );
+      try {
+        await scope.tugas.catatPengumpulan(widget.tugas, hasil);
+      } catch (_) {
+        // Pencatatan gagal: jangan tinggalkan berkas yatim di penyimpanan.
+        await scope.berkas.hapus(hasil.fileId).catchError((Object _) {});
+        rethrow;
+      }
+      if (lama != null &&
+          lama.driveFileId.isNotEmpty &&
+          lama.driveFileId != hasil.fileId &&
+          lama.driveUrl.isEmpty) {
+        await scope.berkas.hapus(lama.driveFileId).catchError((Object _) {});
+      }
+      if (mounted) {
+        tampilkanPesan(
+          context,
+          lama == null ? 'Tugas terkumpul.' : 'Berkas tugas diganti.',
+        );
+      }
+    } on ClassMateException catch (e) {
+      if (mounted) tampilkanPesan(context, e.pesan, gagal: true);
+    } catch (e) {
+      if (mounted) {
+        tampilkanPesan(context, 'Gagal mengunggah: $e', gagal: true);
+      }
+    } finally {
+      if (mounted) setState(() => _mengunggah = null);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
-    final lewat = tugas.sudahLewatTenggat();
-    final p = pengumpulan;
-
-    void belumTersedia() => tampilkanPesan(
-      context,
-      'Unggah ke Google Drive belum tersedia di versi ini.',
-    );
+    final lewat = widget.tugas.sudahLewatTenggat();
+    final p = widget.pengumpulan;
+    final sibuk = _mengunggah != null;
+    final batasMb = PenyimpananBerkas.batasUkuranByte ~/ (1024 * 1024);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -251,93 +329,190 @@ class _UnggahTugas extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 16),
-              if (p != null)
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Warna.suksesMuda,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    children: [
-                      const IkonKotak(
-                        Icons.insert_drive_file_outlined,
-                        jenis: JenisStatus.sukses,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p.namaFile, style: t.titleSmall),
-                            Text(
-                              '${formatUkuran(p.ukuran)} • ${formatTenggat(p.waktuUpload)}',
-                              style: t.bodySmall,
-                            ),
-                          ],
+              AnimatedSwitcher(
+                duration: Gerak.sedang,
+                child: sibuk
+                    ? _KartuMengunggah(
+                        key: const ValueKey('unggah'),
+                        nama: _mengunggah!,
+                      )
+                    : p != null
+                    ? _KartuBerkas(key: ValueKey(p.driveFileId), pengumpulan: p)
+                    : lewat
+                    ? const KotakInfo(
+                        key: ValueKey('tutup'),
+                        jenis: JenisStatus.bahaya,
+                        ikon: Icons.lock_outline,
+                        judul: 'Pengumpulan ditutup',
+                        teks:
+                            'Tenggat sudah lewat. Hubungi admin kelas bila '
+                            'perlu perpanjangan.',
+                      )
+                    : InkWell(
+                        key: const ValueKey('pilih'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: _pilihDanUnggah,
+                        child: KotakPutusPutus(
+                          child: Column(
+                            children: [
+                              const IkonKotak(
+                                Icons.cloud_upload_outlined,
+                                ukuran: 56,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Pilih berkas untuk diunggah',
+                                style: t.titleSmall,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Hanya kamu, admin kelas, dan dosen yang bisa '
+                                'membukanya.',
+                                style: t.bodySmall,
+                                textAlign: TextAlign.center,
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  const ChipStatus(
+                                    'PDF',
+                                    jenis: JenisStatus.info,
+                                  ),
+                                  const ChipStatus(
+                                    'ZIP/RAR',
+                                    jenis: JenisStatus.info,
+                                  ),
+                                  const ChipStatus(
+                                    'Office',
+                                    jenis: JenisStatus.info,
+                                  ),
+                                  ChipStatus(
+                                    'Maks. $batasMb MB',
+                                    jenis: JenisStatus.netral,
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                )
-              else if (lewat)
-                const KotakInfo(
-                  jenis: JenisStatus.bahaya,
-                  ikon: Icons.lock_outline,
-                  judul: 'Pengumpulan ditutup',
-                  teks: 'Tenggat sudah lewat. Hubungi admin kelas bila perlu perpanjangan.',
-                )
-              else
-                InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: belumTersedia,
-                  child: KotakPutusPutus(
-                    child: Column(
-                      children: [
-                        const IkonKotak(
-                          Icons.cloud_upload_outlined,
-                          ukuran: 56,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Pilih berkas untuk diunggah',
-                          style: t.titleSmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Berkas disimpan di Google Drive milikmu',
-                          style: t.bodySmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        const Wrap(
-                          spacing: 8,
-                          alignment: WrapAlignment.center,
-                          children: [
-                            ChipStatus('PDF', jenis: JenisStatus.info),
-                            ChipStatus('ZIP', jenis: JenisStatus.info),
-                            ChipStatus(
-                              'Maks. 20 MB',
-                              jenis: JenisStatus.netral,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
+              ),
             ],
           ),
         ),
         const SizedBox(height: 16),
         if (!lewat)
           FilledButton.icon(
-            onPressed: belumTersedia,
+            onPressed: sibuk ? null : _pilihDanUnggah,
             icon: Icon(p == null ? Icons.folder_open : Icons.swap_horiz),
-            label: Text(p == null ? 'Pilih Berkas Tugas' : 'Ganti Berkas'),
+            label: Text(
+              sibuk
+                  ? 'Mengunggah…'
+                  : p == null
+                  ? 'Pilih Berkas Tugas'
+                  : 'Ganti Berkas',
+            ),
           ),
       ],
+    );
+  }
+}
+
+class _KartuMengunggah extends StatelessWidget {
+  const _KartuMengunggah({super.key, required this.nama});
+
+  final String nama;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Warna.primerMuda,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IkonKotak(ikonBerkas(nama)),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      nama,
+                      style: t.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text('Mengunggah…', style: t.bodySmall),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: const LinearProgressIndicator(minHeight: 4),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KartuBerkas extends StatelessWidget {
+  const _KartuBerkas({super.key, required this.pengumpulan});
+
+  final Pengumpulan pengumpulan;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    final p = pengumpulan;
+    return Material(
+      color: Warna.suksesMuda,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => bukaBerkasTugas(context, p),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
+          child: Row(
+            children: [
+              IkonKotak(ikonBerkas(p.namaFile), jenis: JenisStatus.sukses),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      p.namaFile,
+                      style: t.titleSmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '${formatUkuran(p.ukuran)} • ${formatTenggat(p.waktuUpload)}',
+                      style: t.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+              TombolBukaBerkas(pengumpulan: p),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -388,20 +563,25 @@ class _RekapPengumpulan extends StatelessWidget {
                 for (final (i, p) in daftar.indexed) ...[
                   if (i > 0) const Divider(indent: 72),
                   ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 4,
-                    ),
+                    contentPadding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+                    onTap: () => bukaBerkasTugas(context, p),
                     leading: AvatarInisial(p.email),
-                    title: Text(p.email, style: t.titleSmall),
+                    title: Text(
+                      p.email,
+                      style: t.titleSmall,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
                     subtitle: Text(
-                      '${p.namaFile} • ${formatUkuran(p.ukuran)}',
+                      '${p.namaFile}\n'
+                      '${formatUkuran(p.ukuran)} • '
+                      '${formatTenggat(p.waktuUpload)}',
                       style: t.bodySmall,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    trailing: Text(
-                      formatTenggat(p.waktuUpload),
-                      style: t.bodySmall,
-                    ),
+                    isThreeLine: true,
+                    trailing: TombolBukaBerkas(pengumpulan: p),
                   ),
                 ],
             ],

@@ -5,6 +5,7 @@ import '../repositories/auth_repository.dart';
 import '../repositories/jadwal_repository.dart';
 import '../repositories/kas_repository.dart';
 import '../repositories/pengumuman_repository.dart';
+import '../repositories/penyimpanan_berkas.dart';
 import '../repositories/rekap_repository.dart';
 import '../repositories/semester_repository.dart';
 import '../repositories/tugas_repository.dart';
@@ -20,6 +21,7 @@ class RepositoriPengguna {
     required this.pengumuman,
     required this.rekap,
     required this.semester,
+    required this.berkas,
   });
 
   final AbsensiRepository absensi;
@@ -36,6 +38,9 @@ class RepositoriPengguna {
   final RekapRepository rekap;
   final SemesterRepository semester;
 
+  /// Berkas tugas mahasiswa.
+  final PenyimpananBerkas berkas;
+
   /// Salinan dengan absensi, tugas, dan jadwal yang sudah disaring.
   RepositoriPengguna salin({
     AbsensiRepository? absensi,
@@ -51,6 +56,7 @@ class RepositoriPengguna {
     pengumuman: pengumuman,
     rekap: rekap ?? this.rekap,
     semester: semester,
+    berkas: berkas,
   );
 }
 

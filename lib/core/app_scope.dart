@@ -10,6 +10,7 @@ import '../repositories/auth_repository.dart';
 import '../repositories/jadwal_repository.dart';
 import '../repositories/kas_repository.dart';
 import '../repositories/pengumuman_repository.dart';
+import '../repositories/penyimpanan_berkas.dart';
 import '../repositories/rekap_repository.dart';
 import '../repositories/semester_repository.dart';
 import '../repositories/tugas_repository.dart';
@@ -61,6 +62,7 @@ class AppScope extends InheritedWidget {
   PengumumanRepository get pengumuman => repo.pengumuman;
   RekapRepository get rekap => repo.rekap;
   SemesterRepository get semester => repo.semester;
+  PenyimpananBerkas get berkas => repo.berkas;
 
   /// Halaman yang dibuka dengan Navigator.push berada di luar AppScope,
   /// jadi dibungkus ulang dengan data yang sama.

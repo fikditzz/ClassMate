@@ -3,11 +3,13 @@
 //
 //   flutter test tool/tangkap_layar_test.dart --dart-define=TANGKAP_DIR=<folder>
 import 'dart:io';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:classmate/app.dart';
 import 'package:classmate/core/theme.dart';
 import 'package:classmate/data/demo/demo_backend.dart';
+import 'package:classmate/models/pengguna.dart';
 import 'package:classmate/widgets/layar_muat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -41,14 +43,18 @@ Future<void> _muatFont() async {
   await muat('MaterialIcons', ['materialicons-regular.otf']);
 }
 
-Future<void> _buka(WidgetTester t, {double tinggi = 844}) async {
+Future<void> _buka(
+  WidgetTester t, {
+  double tinggi = 844,
+  DemoBackend? backend,
+}) async {
   t.view.physicalSize = Size(390 * 2, tinggi * 2);
   t.view.devicePixelRatio = 2;
   addTearDown(t.view.reset);
   await t.pumpWidget(
     RepaintBoundary(
       key: _kunci,
-      child: ClassMateApp(backend: DemoBackend(), fontInter: false),
+      child: ClassMateApp(backend: backend ?? DemoBackend(), fontInter: false),
     ),
   );
   await _tunggu(t);
@@ -208,5 +214,61 @@ void main() {
     await _foto(t, '29_semester');
     await _ketuk(t, find.text('Genap 2025/2026'));
     await _foto(t, '30_arsip_beranda');
+  });
+
+  testWidgets('10 unggah tugas', (t) async {
+    final backend = DemoBackend();
+    await t.runAsync(() async {
+      final repo = backend.buatRepositori(
+        Pengguna.dariData(
+          uid: 'demo-anggota',
+          email: 'mahasiswa@kelas.demo',
+          data: {'peran': 'mahasiswa', 'nama': 'Sinta Maharani'},
+        ),
+      );
+      final tugas = (await repo.tugas.daftarTugas().first).first;
+      final hasil = await repo.berkas.unggah(
+        tugas: tugas,
+        namaFile: 'Landing_page_Sinta.zip',
+        isi: Uint8List(1843200),
+      );
+      await repo.tugas.catatPengumpulan(tugas, hasil);
+    });
+    await _buka(t, tinggi: 1500, backend: backend);
+    await _ketuk(t, find.text('Masuk sebagai Anggota'));
+    await _ketuk(t, find.text('Tugas').last);
+    await _ketuk(t, find.text('Mendesain wireframe').evaluate().isEmpty
+        ? find.text('Wireframe aplikasi kampus')
+        : find.text('Mendesain wireframe'));
+    await _foto(t, '31_unggah_kosong');
+    Navigator.of(t.element(find.text('Instruksi Pengerjaan'))).pop();
+    await _tunggu(t);
+    await _ketuk(t, find.text('Landing page responsif'));
+    await _foto(t, '32_unggah_terkumpul');
+  });
+
+  testWidgets('11 admin pengumpulan', (t) async {
+    final backend = DemoBackend();
+    await t.runAsync(() async {
+      final repo = backend.buatRepositori(
+        Pengguna.dariData(
+          uid: 'demo-anggota',
+          email: 'mahasiswa@kelas.demo',
+          data: {'peran': 'mahasiswa'},
+        ),
+      );
+      final tugas = (await repo.tugas.daftarTugas().first).first;
+      final hasil = await repo.berkas.unggah(
+        tugas: tugas,
+        namaFile: 'Landing_page_Sinta.zip',
+        isi: Uint8List(1843200),
+      );
+      await repo.tugas.catatPengumpulan(tugas, hasil);
+    });
+    await _buka(t, tinggi: 1500, backend: backend);
+    await _ketuk(t, find.text('Masuk sebagai Admin'));
+    await _ketuk(t, find.text('Tugas').last);
+    await _ketuk(t, find.text('Landing page responsif'));
+    await _foto(t, '33_admin_pengumpulan');
   });
 }

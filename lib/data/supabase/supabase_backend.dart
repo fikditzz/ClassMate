@@ -9,6 +9,7 @@ import 'supabase_auth_repository.dart';
 import 'supabase_jadwal_repository.dart';
 import 'supabase_kas_repository.dart';
 import 'supabase_pengumuman_repository.dart';
+import 'supabase_penyimpanan_berkas.dart';
 import 'supabase_rekap_repository.dart';
 import 'supabase_semester_repository.dart';
 import 'supabase_tugas_repository.dart';
@@ -38,6 +39,7 @@ class SupabaseBackend implements BackendClassMate {
       pengumuman: SupabasePengumumanRepository(_db),
       rekap: SupabaseRekapRepository(_db),
       semester: SupabaseSemesterRepository(_db),
+      berkas: SupabasePenyimpananBerkas(_db, pengguna),
     );
   }
 }

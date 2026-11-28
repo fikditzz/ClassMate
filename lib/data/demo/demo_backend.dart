@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import '../../core/errors.dart';
 import '../../models/akun.dart';
@@ -54,6 +55,7 @@ class DemoBackend implements BackendClassMate {
     pengumuman: _DemoPengumuman(_data, pengguna),
     rekap: _DemoRekap(_data, pengguna),
     semester: _DemoSemester(_data, pengguna),
+    berkas: _DemoBerkas(_data),
   );
 }
 
@@ -333,6 +335,9 @@ class _DataDemo {
   }
 
   late final _Nilai<List<Semester>> semester;
+
+  /// Isi berkas tugas demo (hilang saat aplikasi ditutup).
+  final berkas = <String, Uint8List>{};
   final pendaftaran = _Nilai<List<Pendaftaran>>([
     Pendaftaran(
       id: 'daftar-contoh',
@@ -1268,4 +1273,51 @@ class _DemoSemester implements SemesterRepository {
     _cekAdmin();
     _d.semester.v = [for (final s in _d.semester.v) s.salin(aktif: s.id == id)];
   }
+}
+
+/// Berkas tugas disimpan di memori; dibuka lewat lembar bagikan.
+class _DemoBerkas implements PenyimpananBerkas {
+  _DemoBerkas(this._d);
+
+  final _DataDemo _d;
+
+  @override
+  Future<BerkasTerunggah> unggah({
+    required Tugas tugas,
+    required String namaFile,
+    required Uint8List isi,
+  }) async {
+    final galat = PenyimpananBerkas.periksa(namaFile, isi.length);
+    if (galat != null) throw ClassMateException(galat);
+    if (tugas.sudahLewatTenggat()) {
+      throw const ClassMateException('Tenggat tugas ini sudah lewat.');
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    final id =
+        '${tugas.id}/${_d.idBaru('berkas')}_${PenyimpananBerkas.namaAman(namaFile)}';
+    _d.berkas[id] = isi;
+    return BerkasTerunggah(
+      fileId: id,
+      url: '',
+      nama: namaFile,
+      ukuran: isi.length,
+    );
+  }
+
+  @override
+  Future<Uri?> tautan(String fileId, {String? namaFile}) async => null;
+
+  @override
+  Future<Uint8List> unduh(String fileId) async {
+    final isi = _d.berkas[fileId];
+    if (isi == null) {
+      throw const ClassMateException(
+        'Berkas contoh tidak tersedia di mode demo.',
+      );
+    }
+    return isi;
+  }
+
+  @override
+  Future<void> hapus(String fileId) async => _d.berkas.remove(fileId);
 }

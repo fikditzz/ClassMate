@@ -11,7 +11,7 @@ pengumpulan tugas, dan jadwal kuliah. Backend memakai **Supabase paket Free**
 | Login email + password, cek email terdaftar (AUTH) | ✅ (Google menyusul, perlu Client ID) |
 | Dashboard: jadwal hari ini, sesi aktif, tenggat dekat (DSB) | ✅ |
 | Absensi: buat sesi + token, absen, tutup sesi, rekap per sesi (ABS) | ✅ (rekap per anggota belum) |
-| Tugas: buat, ubah, hapus tugas, status pengumpulan (TGS) | ⚠️ unggah berkas belum (`PenyimpananBerkas` baru kontrak) |
+| Tugas: buat, ubah, hapus tugas, unggah berkas, status pengumpulan (TGS) | ✅ Supabase Storage |
 | Jadwal: tampilan harian & penuh, jadwal tetap, peringatan bentrok (JDW) | ✅ |
 | Perubahan per pertemuan: libur, pindah hari/jam, kuliah tambahan | ✅ |
 | Kelola akun (admin): tambah, ubah peran, atur password, hapus | ✅ Edge Function `kelola-akun` |
@@ -179,7 +179,6 @@ flutter test
 
 ## Langkah berikutnya
 
-- `PenyimpananBerkas` (Supabase Storage atau Google Drive) dan tombol unggah di TugasPage.
 - Daftar anggota yang **belum** mengumpulkan dan rekap kehadiran per anggota.
 - Membatasi data per kelas lewat `kelas_id` bila satu proyek dipakai beberapa kelas.
 - Notifikasi dengan `flutter_local_notifications` (tabel `device_token` sudah ada).
@@ -278,6 +277,27 @@ Uang kas dan pengumuman berlaku untuk seluruh kelas, tidak per semester.
 Fitur ini butuh migrasi `supabase/migrations/20261128090000_daftar_dan_semester.sql`.
 Semua kelas yang sudah ada otomatis mendapat semester Ganjil 2026/2027 yang
 aktif, dan mata kuliah lamanya dimasukkan ke sana.
+
+```bash
+npx supabase db push --remote
+```
+
+## Unggah berkas tugas
+
+Mahasiswa mengunggah hasil tugas dari halaman detail tugas (**Pilih Berkas
+Tugas**) dan bisa menggantinya selama tenggat belum lewat. Berkas disimpan di
+bucket privat `tugas` di Supabase Storage dengan jalur
+`{tugas_id}/{user_id}/{waktu}_{nama}`:
+
+- maksimal 10 MB per berkas; jenis yang diterima: PDF, ZIP/RAR/7Z, dokumen
+  Office (Word, PowerPoint, Excel), TXT, dan gambar JPG/PNG;
+- mahasiswa hanya bisa mengunggah, membuka, dan menghapus berkasnya sendiri,
+  dan hanya sebelum tenggat;
+- admin kelas dan dosen membuka berkas siapa pun di kelasnya dari **Rekap
+  Pengumpulan** di halaman tugas (tautan sementara berlaku 1 jam).
+
+Fitur ini butuh migrasi `supabase/migrations/20261129090000_berkas_tugas.sql`
+(membuat bucket dan aturan aksesnya):
 
 ```bash
 npx supabase db push --remote
