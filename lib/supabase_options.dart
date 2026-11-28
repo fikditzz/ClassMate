@@ -12,7 +12,8 @@ abstract final class SupabaseOptions {
   /// OAuth Client ID bertipe "Web application" dari Google Cloud Console.
   /// ID token Google dibuat untuk client ini, lalu diperiksa Supabase.
   /// Daftarkan juga di Supabase: Authentication → Sign In / Providers → Google.
-  static const googleWebClientId = '';
+  static const googleWebClientId =
+      '979906859201-8jvgv73u7vtv3b26lnnhlk6u8htlsera.apps.googleusercontent.com';
 
   /// OAuth Client ID bertipe "iOS". Hanya dipakai di build iOS.
   static const googleIosClientId = '';
