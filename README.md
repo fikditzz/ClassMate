@@ -8,18 +8,18 @@ pengumpulan tugas, dan jadwal kuliah. Backend memakai **Supabase paket Free**
 
 | Fitur | Status |
 |---|---|
-| Login email + password, cek email terdaftar (AUTH) | ✅ (Google menyusul, perlu Client ID) |
+| Login email + password, cek email terdaftar (AUTH) | ✅  |
 | Dashboard: jadwal hari ini, sesi aktif, tenggat dekat (DSB) | ✅ |
-| Absensi: buat sesi + token, absen, tutup sesi, rekap per sesi (ABS) | ✅ (rekap per anggota belum) |
+| Absensi: buat sesi + token, absen, tutup sesi, rekap per sesi (ABS) | ✅  |
 | Tugas: buat, ubah, hapus tugas, unggah berkas, status pengumpulan (TGS) | ✅ Supabase Storage |
 | Jadwal: tampilan harian & penuh, jadwal tetap, peringatan bentrok (JDW) | ✅ |
 | Perubahan per pertemuan: libur, pindah hari/jam, kuliah tambahan | ✅ |
-| Kelola akun (admin): tambah, ubah peran, atur password, hapus | ✅ Edge Function `kelola-akun` |
+| Kelola akun (admin): tambah, ubah peran, atur password, hapus | ✅  |
 | Kelola mata kuliah (admin/dosen) | ✅ |
 | Ganti password sendiri (perlu password lama) | ✅ |
-| Notifikasi pengingat jadwal dan tenggat (NTF) | ✅ notifikasi lokal |
-| Uang Kas (KAS) | ✅ Sudah |
-| Keamanan database (RLS) | ✅ `supabase/migrations` |
+| Notifikasi pengingat jadwal dan tenggat (NTF) | ✅  |
+| Uang Kas (KAS) | ✅  |
+| Keamanan database (RLS) | ✅ |
 
 ## Mode demo
 
