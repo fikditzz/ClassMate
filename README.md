@@ -18,7 +18,7 @@ pengumpulan tugas, dan jadwal kuliah. Backend memakai **Supabase paket Free**
 | Kelola mata kuliah (admin/dosen) | ✅ |
 | Ganti password sendiri (perlu password lama) | ✅ |
 | Notifikasi pengingat jadwal dan tenggat (NTF) | ✅ notifikasi lokal |
-| Uang Kas (KAS) | ⏳ belum (tabel dan RLS sudah disiapkan) |
+| Uang Kas (KAS) | ✅ Sudah |
 | Keamanan database (RLS) | ✅ `supabase/migrations` |
 
 ## Mode demo
