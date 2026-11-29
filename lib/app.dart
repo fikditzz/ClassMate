@@ -6,13 +6,22 @@ import 'data/backend.dart';
 import 'models/pengguna.dart';
 import 'pages/home_shell.dart';
 import 'pages/login_page.dart';
+import 'services/pengingat_service.dart';
 import 'widgets/animasi.dart';
 import 'widgets/layar_muat.dart';
 
 class ClassMateApp extends StatelessWidget {
-  const ClassMateApp({super.key, required this.backend, this.fontInter = true});
+  const ClassMateApp({
+    super.key,
+    required this.backend,
+    this.fontInter = true,
+    this.pengingat,
+  });
 
   final BackendClassMate backend;
+
+  /// Pengingat jadwal dan tenggat; bawaannya notifikasi lokal perangkat.
+  final PengingatService? pengingat;
 
   /// Dimatikan di tes agar font tidak diunduh.
   final bool fontInter;
@@ -31,22 +40,26 @@ class ClassMateApp extends StatelessWidget {
       // tata letak kartu tidak rusak di pengaturan font sangat besar.
       builder: (context, child) =>
           MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child!),
-      home: AuthGate(backend: backend),
+      home: AuthGate(backend: backend, pengingat: pengingat),
     );
   }
 }
 
 /// Menampilkan halaman login atau aplikasi utama sesuai status login.
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key, required this.backend});
+  const AuthGate({super.key, required this.backend, this.pengingat});
 
   final BackendClassMate backend;
+  final PengingatService? pengingat;
 
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> {
+  late final PengingatService _pengingat =
+      widget.pengingat ?? PengingatService(NotifikasiLokal());
+
   late final Stream<Pengguna?> _pengguna =
       widget.backend.auth.perubahanPengguna;
 
@@ -72,6 +85,7 @@ class _AuthGateState extends State<AuthGate> {
             key: ValueKey(pengguna.uid),
             pengguna: pengguna,
             backend: widget.backend,
+            pengingat: _pengingat,
           );
         }
         // Login, beranda, dan keluar berpindah dengan memudar, bukan terpotong.

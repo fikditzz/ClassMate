@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/app_scope.dart';
 import '../core/theme.dart';
 import '../widgets/animasi.dart';
+import '../widgets/pengaturan_pengingat.dart';
 import '../widgets/umum.dart';
 import 'ganti_password.dart';
 import 'kelola_akun_page.dart';
@@ -136,6 +137,10 @@ class ProfilPage extends StatelessWidget {
                 ),
               ),
             ],
+            const SizedBox(height: 24),
+            const LabelAtas('Pengingat', warna: Warna.teksSekunder),
+            const SizedBox(height: 8),
+            const KartuPengaturanPengingat(),
             const SizedBox(height: 24),
             const LabelAtas('Aplikasi', warna: Warna.teksSekunder),
             const SizedBox(height: 8),

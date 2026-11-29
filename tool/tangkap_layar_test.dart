@@ -3,7 +3,6 @@
 //
 //   flutter test tool/tangkap_layar_test.dart --dart-define=TANGKAP_DIR=<folder>
 import 'dart:io';
-import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:classmate/app.dart';

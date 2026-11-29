@@ -8,7 +8,9 @@ import '../data/saring_semester.dart';
 import '../models/mata_kuliah.dart';
 import '../models/pengguna.dart';
 import '../models/semester.dart';
+import '../services/pengingat_service.dart';
 import '../widgets/layar_muat.dart';
+import '../widgets/penyelaras_pengingat.dart';
 import 'absensi_page.dart';
 import 'dashboard_page.dart';
 import 'jadwal_page.dart';
@@ -19,10 +21,16 @@ import 'tugas_page.dart';
 
 /// Kerangka utama setelah login: bottom navigation dan lima tab.
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key, required this.pengguna, required this.backend});
+  const HomeShell({
+    super.key,
+    required this.pengguna,
+    required this.backend,
+    required this.pengingat,
+  });
 
   final Pengguna pengguna;
   final BackendClassMate backend;
+  final PengingatService pengingat;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -35,6 +43,13 @@ class _HomeShellState extends State<HomeShell> {
   late final Stream<List<MataKuliah>> _mataKuliah = _repo.jadwal.mataKuliah();
   late final Stream<List<Semester>> _semester = _repo.semester.daftar();
   int _tab = 0;
+
+  @override
+  void dispose() {
+    // Keluar akun: pengingat akun ini tidak boleh muncul untuk akun lain.
+    widget.pengingat.batalkanSemua();
+    super.dispose();
+  }
 
   /// Semester yang dibuka admin dari arsip; null berarti semester aktif.
   String? _pilihan;
@@ -136,66 +151,70 @@ class _HomeShellState extends State<HomeShell> {
       mataKuliah: mataKuliah,
       modeDemo: widget.backend.modeDemo,
       bukaTab: _bukaTab,
+      pengingat: widget.pengingat,
       daftarSemester: daftarSemester,
       semesterDilihat: dilihat,
       lihatSemester: _lihatSemester,
-      child: Scaffold(
-        // IndexedStack menjaga state (dan langganan stream) tiap tab;
-        // TabMemudar memberi transisi halus saat berpindah. Kunci
-        // semester membuat ulang semua tab saat semester berganti.
-        body: IndexedStack(
-          key: ValueKey(dilihat?.id),
-          index: _tab,
-          children: [
-            for (final (i, halaman) in _halaman.indexed)
-              TabMemudar(aktif: i == _tab, child: halaman),
-          ],
-        ),
-        bottomNavigationBar: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (dilihat != null && !dilihat.aktif)
-              _PitaArsip(
-                semester: dilihat,
-                onKembali: () => _lihatSemester(null),
+      child: PenyelarasPengingat(
+        key: ValueKey('pengingat-${dilihat?.id}'),
+        child: Scaffold(
+          // IndexedStack menjaga state (dan langganan stream) tiap tab;
+          // TabMemudar memberi transisi halus saat berpindah. Kunci
+          // semester membuat ulang semua tab saat semester berganti.
+          body: IndexedStack(
+            key: ValueKey(dilihat?.id),
+            index: _tab,
+            children: [
+              for (final (i, halaman) in _halaman.indexed)
+                TabMemudar(aktif: i == _tab, child: halaman),
+            ],
+          ),
+          bottomNavigationBar: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (dilihat != null && !dilihat.aktif)
+                _PitaArsip(
+                  semester: dilihat,
+                  onKembali: () => _lihatSemester(null),
+                ),
+              DecoratedBox(
+                decoration: const BoxDecoration(
+                  border: Border(top: BorderSide(color: Warna.garis)),
+                ),
+                child: NavigationBar(
+                  selectedIndex: _tab,
+                  onDestinationSelected: _bukaTab,
+                  destinations: const [
+                    NavigationDestination(
+                      icon: Icon(Icons.home_outlined),
+                      selectedIcon: IkonMuncul(Icons.home_rounded),
+                      label: 'Beranda',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.how_to_reg_outlined),
+                      selectedIcon: IkonMuncul(Icons.how_to_reg),
+                      label: 'Absensi',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.assignment_outlined),
+                      selectedIcon: IkonMuncul(Icons.assignment),
+                      label: 'Tugas',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.calendar_month_outlined),
+                      selectedIcon: IkonMuncul(Icons.calendar_month),
+                      label: 'Jadwal',
+                    ),
+                    NavigationDestination(
+                      icon: Icon(Icons.person_outline),
+                      selectedIcon: IkonMuncul(Icons.person),
+                      label: 'Profil',
+                    ),
+                  ],
+                ),
               ),
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                border: Border(top: BorderSide(color: Warna.garis)),
-              ),
-              child: NavigationBar(
-                selectedIndex: _tab,
-                onDestinationSelected: _bukaTab,
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: IkonMuncul(Icons.home_rounded),
-                    label: 'Beranda',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.how_to_reg_outlined),
-                    selectedIcon: IkonMuncul(Icons.how_to_reg),
-                    label: 'Absensi',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.assignment_outlined),
-                    selectedIcon: IkonMuncul(Icons.assignment),
-                    label: 'Tugas',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.calendar_month_outlined),
-                    selectedIcon: IkonMuncul(Icons.calendar_month),
-                    label: 'Jadwal',
-                  ),
-                  NavigationDestination(
-                    icon: Icon(Icons.person_outline),
-                    selectedIcon: IkonMuncul(Icons.person),
-                    label: 'Profil',
-                  ),
-                ],
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

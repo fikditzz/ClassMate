@@ -14,6 +14,7 @@ import '../repositories/penyimpanan_berkas.dart';
 import '../repositories/rekap_repository.dart';
 import '../repositories/semester_repository.dart';
 import '../repositories/tugas_repository.dart';
+import '../services/pengingat_service.dart';
 
 /// Menyediakan pengguna yang login, repository, dan daftar mata kuliah
 /// ke semua halaman di bawahnya.
@@ -26,6 +27,7 @@ class AppScope extends InheritedWidget {
     required this.mataKuliah,
     required this.modeDemo,
     required this.bukaTab,
+    required this.pengingat,
     this.daftarSemester = const [],
     this.semesterDilihat,
     this.lihatSemester,
@@ -40,6 +42,9 @@ class AppScope extends InheritedWidget {
 
   /// Pindah tab bottom navigation (0 Beranda ... 4 Profil).
   final ValueChanged<int> bukaTab;
+
+  /// Pengingat jadwal dan tenggat di perangkat.
+  final PengingatService pengingat;
 
   /// Semua semester kelas, terbaru lebih dulu.
   final List<Semester> daftarSemester;
@@ -73,6 +78,7 @@ class AppScope extends InheritedWidget {
     mataKuliah: mataKuliah,
     modeDemo: modeDemo,
     bukaTab: bukaTab,
+    pengingat: pengingat,
     daftarSemester: daftarSemester,
     semesterDilihat: semesterDilihat,
     lihatSemester: lihatSemester,

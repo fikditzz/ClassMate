@@ -17,7 +17,7 @@ pengumpulan tugas, dan jadwal kuliah. Backend memakai **Supabase paket Free**
 | Kelola akun (admin): tambah, ubah peran, atur password, hapus | ✅ Edge Function `kelola-akun` |
 | Kelola mata kuliah (admin/dosen) | ✅ |
 | Ganti password sendiri (perlu password lama) | ✅ |
-| Notifikasi (NTF) | ⏳ belum (tabel `device_token` sudah ada) |
+| Notifikasi pengingat jadwal dan tenggat (NTF) | ✅ notifikasi lokal |
 | Uang Kas (KAS) | ⏳ belum (tabel dan RLS sudah disiapkan) |
 | Keamanan database (RLS) | ✅ `supabase/migrations` |
 
@@ -181,7 +181,6 @@ flutter test
 
 - Daftar anggota yang **belum** mengumpulkan dan rekap kehadiran per anggota.
 - Membatasi data per kelas lewat `kelas_id` bila satu proyek dipakai beberapa kelas.
-- Notifikasi dengan `flutter_local_notifications` (tabel `device_token` sudah ada).
 
 ## Data contoh: TEKOM A 2025
 
@@ -302,3 +301,25 @@ Fitur ini butuh migrasi `supabase/migrations/20261129090000_berkas_tugas.sql`
 ```bash
 npx supabase db push --remote
 ```
+
+## Notifikasi pengingat
+
+Pengingat dijadwalkan sebagai notifikasi lokal di HP (`flutter_local_notifications`),
+tanpa server:
+
+- **Jadwal kuliah:** 5, 10, 15 (bawaan), 30, atau 60 menit sebelum kuliah,
+  untuk 7 hari ke depan. Libur, pindahan, dan kuliah tambahan ikut dihitung.
+- **Tenggat tugas** (khusus mahasiswa): 1 hari dan 3 jam sebelum tenggat,
+  hanya untuk tugas yang belum dikumpulkan.
+
+Pengingat disusun ulang setiap kali jadwal, tugas, atau pengumpulan berubah,
+dan setiap aplikasi dibuka. Pengingat tetap muncul walau aplikasi ditutup dan
+dijadwalkan ulang setelah HP dinyalakan ulang. Saat keluar akun, semua
+pengingat dibatalkan. Pengaturannya ada di **Profil → Pengingat** (termasuk
+tombol **Coba** untuk mengetes notifikasi). Izin notifikasi diminta saat
+pertama kali masuk (Android 13+).
+
+Pengingat memakai alarm tidak tepat waktu (*inexact*) agar tidak butuh izin
+alarm khusus, jadi bisa meleset beberapa menit. Plugin ini butuh
+`compileSdk = 37` dan *core library desugaring* (lihat
+`android/app/build.gradle.kts`).
