@@ -19,7 +19,8 @@ Future<void> bukaKas(BuildContext context) {
   );
 }
 
-enum _FilterKas { semua, masuk, keluar }
+/// Filter riwayat: semua, atau satu jenis transaksi.
+enum _FilterKas { semua, iuran, pemasukan, pengeluaran }
 
 enum _TampilanAdmin { riwayat, iuran }
 
@@ -99,6 +100,7 @@ class _KasPageState extends State<KasPage> {
         repo: scope.kas,
         anggota: data.statusIuran,
         aturan: data.ringkasan.aturan,
+        saldo: data.ringkasan.saldo,
         awal: awal,
       ),
     );
@@ -261,8 +263,9 @@ class _KasPageState extends State<KasPage> {
         .where(
           (t) => switch (_filter) {
             _FilterKas.semua => true,
-            _FilterKas.masuk => t.jenis.masuk,
-            _FilterKas.keluar => !t.jenis.masuk,
+            _FilterKas.iuran => t.jenis == JenisKas.iuran,
+            _FilterKas.pemasukan => t.jenis == JenisKas.pemasukan,
+            _FilterKas.pengeluaran => t.jenis == JenisKas.pengeluaran,
           },
         )
         .toList();
@@ -313,8 +316,9 @@ class _KasPageState extends State<KasPage> {
                   ChoiceChip(
                     label: Text(switch (f) {
                       _FilterKas.semua => 'Semua',
-                      _FilterKas.masuk => 'Pemasukan',
-                      _FilterKas.keluar => 'Pengeluaran',
+                      _FilterKas.iuran => 'Iuran',
+                      _FilterKas.pemasukan => 'Pemasukan',
+                      _FilterKas.pengeluaran => 'Pengeluaran',
                     }),
                     selected: _filter == f,
                     showCheckmark: false,
@@ -895,12 +899,16 @@ class _FormKas extends StatefulWidget {
     required this.repo,
     required this.anggota,
     required this.aturan,
+    required this.saldo,
     this.awal,
   });
 
   final KasRepository repo;
   final List<StatusIuran> anggota;
   final AturanIuran? aturan;
+
+  /// Saldo kas sekarang (sudah termasuk [awal] bila sedang mengubah).
+  final int saldo;
   final TransaksiKas? awal;
 
   @override
@@ -916,6 +924,32 @@ class _FormKasState extends State<_FormKas> {
         ? '${widget.awal?.jumlah ?? widget.aturan?.nominal}'
         : '',
   );
+
+  /// Nominal masih isian otomatis dari aturan iuran (belum diubah admin).
+  late bool _nominalOtomatis =
+      widget.awal == null && (widget.aturan?.nominal ?? 0) > 0;
+
+  void _gantiJenis(JenisKas baru) {
+    setState(() {
+      _jenis = baru;
+      if (baru != JenisKas.iuran && _nominalOtomatis) {
+        _nominal.clear();
+        _nominalOtomatis = false;
+      } else if (baru == JenisKas.iuran &&
+          _nominal.text.isEmpty &&
+          (widget.aturan?.nominal ?? 0) > 0) {
+        _nominal.text = '${widget.aturan!.nominal}';
+        _nominalOtomatis = true;
+      }
+    });
+  }
+
+  /// Saldo setelah transaksi ini disimpan.
+  int get _saldoSetelah {
+    final nilaiBaru = _jenis.masuk ? _jumlah : -_jumlah;
+    return widget.saldo - (widget.awal?.nilai ?? 0) + nilaiBaru;
+  }
+
   late final _keterangan = TextEditingController(
     text: widget.awal?.keterangan ?? '',
   );
@@ -935,7 +969,10 @@ class _FormKasState extends State<_FormKas> {
 
   void _tambah(int n) {
     HapticFeedback.selectionClick();
-    setState(() => _nominal.text = '${_jumlah + n}');
+    setState(() {
+      _nominal.text = '${_jumlah + n}';
+      _nominalOtomatis = false;
+    });
   }
 
   Future<void> _simpan() async {
@@ -978,7 +1015,7 @@ class _FormKasState extends State<_FormKas> {
               ButtonSegment(value: j, label: Text(j.label)),
           ],
           selected: {_jenis},
-          onSelectionChanged: (s) => setState(() => _jenis = s.first),
+          onSelectionChanged: (s) => _gantiJenis(s.first),
         ),
         const SizedBox(height: 16),
         AnimatedSize(
@@ -1016,11 +1053,14 @@ class _FormKasState extends State<_FormKas> {
                 ? null
                 : IconButton(
                     tooltip: 'Kosongkan',
-                    onPressed: () => setState(_nominal.clear),
+                    onPressed: () => setState(() {
+                      _nominal.clear();
+                      _nominalOtomatis = false;
+                    }),
                     icon: const Icon(Icons.cancel_outlined),
                   ),
           ),
-          onChanged: (_) => setState(() {}),
+          onChanged: (_) => setState(() => _nominalOtomatis = false),
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -1040,7 +1080,7 @@ class _FormKasState extends State<_FormKas> {
               context: context,
               initialDate: _tanggal,
               firstDate: DateTime(DateTime.now().year - 2),
-              lastDate: DateTime.now().add(const Duration(days: 1)),
+              lastDate: DateTime.now(),
             );
             if (pilih != null) setState(() => _tanggal = pilih);
           },
@@ -1060,6 +1100,20 @@ class _FormKasState extends State<_FormKas> {
                 : 'Misalnya: Print modul praktikum',
           ),
         ),
+        if (_jenis == JenisKas.pengeluaran &&
+            _jumlah > 0 &&
+            _saldoSetelah < 0) ...[
+          const SizedBox(height: 4),
+          KotakInfo(
+            jenis: JenisStatus.peringatan,
+            ikon: Icons.warning_amber_rounded,
+            judul: 'Saldo tidak cukup',
+            teks:
+                'Setelah pengeluaran ini saldo kas menjadi '
+                '${formatRupiahBertanda(_saldoSetelah)}. Pastikan nominalnya '
+                'benar.',
+          ),
+        ],
         if (_galat != null) ...[
           const SizedBox(height: 4),
           KotakInfo(

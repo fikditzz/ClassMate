@@ -268,7 +268,7 @@ class _DataDemo {
             id: 'kas-${n++}',
             jenis: JenisKas.iuran,
             jumlah: 10000,
-            tanggal: mulai.add(Duration(days: 7 * i + 1)),
+            tanggal: mulai.add(Duration(days: 7 * i)),
             keterangan: 'Iuran pekan ${i + 1}',
             userId: uid,
           ),

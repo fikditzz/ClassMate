@@ -1,6 +1,7 @@
 import 'package:classmate/app.dart';
 import 'package:classmate/data/demo/demo_backend.dart';
 import 'package:classmate/models/kas.dart';
+import 'package:classmate/models/pengguna.dart';
 import 'package:classmate/models/pengumuman.dart';
 import 'package:classmate/models/rekap_kehadiran.dart';
 import 'package:classmate/pages/kas_page.dart';
@@ -180,5 +181,91 @@ void main() {
     expect(find.text('Rekap Kehadiran'), findsOneWidget);
     expect(find.text('Per mata kuliah'), findsOneWidget);
     expect(find.text('Pemrograman Web'), findsWidgets);
+  });
+
+  test('ringkasan bulan ini tidak menghitung transaksi bulan lain', () {
+    final r = RingkasanKas.dariTransaksi([
+      TransaksiKas(
+        jenis: JenisKas.pemasukan,
+        jumlah: 50000,
+        tanggal: DateTime(2026, 11, 3),
+      ),
+      TransaksiKas(
+        jenis: JenisKas.pengeluaran,
+        jumlah: 20000,
+        tanggal: DateTime(2026, 11, 20),
+      ),
+      TransaksiKas(
+        jenis: JenisKas.iuran,
+        jumlah: 10000,
+        tanggal: DateTime(2026, 12, 1),
+      ),
+    ], sekarang: DateTime(2026, 11, 30));
+    expect(r.saldo, 40000);
+    expect(r.masukBulanIni, 50000);
+    expect(r.keluarBulanIni, 20000);
+  });
+
+  test('data demo: tidak ada transaksi kas bertanggal masa depan', () async {
+    final repo = DemoBackend().buatRepositori(
+      Pengguna.dariData(
+        uid: 'demo-admin',
+        email: 'ketua@kelas.demo',
+        data: {'peran': 'admin'},
+      ),
+    );
+    final besok = DateTime.now().add(const Duration(days: 1));
+    final hariBesok = DateTime(besok.year, besok.month, besok.day);
+    final riwayat = await repo.kas.riwayatKelas();
+    expect(riwayat.where((t) => !t.tanggal.isBefore(hariBesok)), isEmpty);
+  });
+
+  testWidgets('Admin: filter riwayat kas memisahkan iuran, pemasukan, '
+      'pengeluaran', (tester) async {
+    await _bukaApp(tester);
+    await _ketuk(tester, find.text('Masuk sebagai Admin'));
+    await _ketuk(tester, find.text('Uang Kas'));
+
+    await _ketuk(tester, find.widgetWithText(ChoiceChip, 'Iuran'));
+    expect(find.textContaining('Iuran pekan'), findsWidgets);
+    expect(find.text('Sisa dana makrab angkatan'), findsNothing);
+    expect(find.text('Spidol dan penghapus papan'), findsNothing);
+
+    await _ketuk(tester, find.widgetWithText(ChoiceChip, 'Pemasukan'));
+    expect(find.text('Sisa dana makrab angkatan'), findsOneWidget);
+    expect(find.textContaining('Iuran pekan'), findsNothing);
+    expect(find.text('Spidol dan penghapus papan'), findsNothing);
+
+    await _ketuk(tester, find.widgetWithText(ChoiceChip, 'Pengeluaran'));
+    expect(find.text('Spidol dan penghapus papan'), findsOneWidget);
+    expect(find.text('Sisa dana makrab angkatan'), findsNothing);
+    expect(find.textContaining('Iuran pekan'), findsNothing);
+  });
+
+  testWidgets('Admin: nominal iuran tidak terbawa ke pengeluaran', (
+    tester,
+  ) async {
+    await _bukaApp(tester);
+    await _ketuk(tester, find.text('Masuk sebagai Admin'));
+    await _ketuk(tester, find.text('Uang Kas'));
+    await _ketuk(tester, find.text('Catat Transaksi'));
+
+    String nominal() => tester
+        .widget<TextField>(find.widgetWithText(TextField, 'Nominal'))
+        .controller!
+        .text;
+    expect(nominal(), '10000');
+
+    await _ketuk(tester, find.text('Pengeluaran').last);
+    expect(nominal(), isEmpty);
+
+    await _ketuk(tester, find.text('Iuran').last);
+    expect(nominal(), '10000');
+
+    // Nominal yang diketik sendiri tidak dihapus saat jenis diganti.
+    await tester.enterText(find.widgetWithText(TextField, 'Nominal'), '75000');
+    await tester.pump();
+    await _ketuk(tester, find.text('Pemasukan').last);
+    expect(nominal(), '75000');
   });
 }
